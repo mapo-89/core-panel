@@ -155,7 +155,7 @@ final readonly class ImportUserGroupsAction
     }
 
     /**
-     * @param  Collection<string, true>  $existingKeys
+     * @param  Collection<string, covariant bool>  $existingKeys
      * @param  array{id:?int,name:string}  $row
      */
     private function hasExistingMatch(Collection $existingKeys, array $row): bool

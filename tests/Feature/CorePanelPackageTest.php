@@ -695,7 +695,7 @@ it('excludes generated scaffold artifacts from the installable stubs tree', func
     foreach (ScaffoldsCorePanelStubs::paths() as $path) {
         expect($path)->not->toBe('.env')
             ->and($path)->not->toStartWith('public/build/')
-            ->and($path)->not->toStartWith('node_modules/')
+            ->and('/'.$path)->not->toContain('/node_modules/')
             ->and($path)->not->toEndWith('.scss');
     }
 });
@@ -891,7 +891,7 @@ it('adds laravel-vue-i18n to the scaffolded frontend dependencies', function ():
 
     expect($packageJson['dependencies'])->toHaveKey('laravel-vue-i18n')
         ->and($packageJson['dependencies'])->toHaveKey('@vueuse/core')
-        ->and($packageJson['dependencies'])->toHaveKey('@lucide/vue', '^1.41.0')
+        ->and($packageJson['dependencies'])->toHaveKey('@lucide/vue', '^1.69.0')
         ->and($packageJson['dependencies'])->not->toHaveKey('primeicons')
         ->and($useColorMode)->toContain("import { useMediaQuery, useStorage } from '@vueuse/core'")
         ->and($useSidebar)->toContain("import { useMediaQuery, useStorage } from '@vueuse/core'")
@@ -1662,7 +1662,7 @@ it('ships docker scaffolding for package development and skeleton app runtime', 
         ->and($runtimeEntrypoint)->not->toContain('re-sulting')
         ->and($phpIni)->toContain('upload_max_filesize=256M')
         ->and($opcacheIni)->toContain('opcache.enable=1')
-        ->and($updaterDockerfile)->toContain('FROM golang:1.26-alpine AS build')
+        ->and($updaterDockerfile)->toContain('FROM golang:1.27-alpine AS build')
         ->and($updaterDockerfile)->toContain('FROM docker:29-cli')
         ->and($updaterGoModule)->toContain('module core-panel-system-updater')
         ->and($updaterMain)->toContain('defaultComposeProjectName = "core-panel"')
@@ -4132,6 +4132,7 @@ it('runs backend and frontend quality checks from the Makefiles', function (): v
 
     expect($frontendQuality)
         ->toContain('mode="${2:-full}"')
+        ->toContain('node ./scripts/typescript-native/cli.cjs --noEmit --incremental')
         ->toContain('npm exec vue-tsc -- --noEmit --incremental')
         ->toContain('node_modules/.cache/core-panel-frontend-${variant}.tsbuildinfo')
         ->and($phpTests)

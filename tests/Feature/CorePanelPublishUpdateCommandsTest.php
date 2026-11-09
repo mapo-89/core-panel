@@ -1453,21 +1453,29 @@ it('does not merge untracked existing package json during updates', function ():
         ->and(glob($basePath.'/.core-panel-backups/*/package.json'))->toBe([]);
 });
 
-it('merges manifest-managed existing package json during updates', function (): void {
+it('merges manifest-managed existing package json during updates', function (string $vueUse, string $nodeTypes): void {
     $basePath = makePublishBasePath('managed-package-json-update');
     $target = $basePath.'/package.json';
     $hostPackage = [
         'name' => 'host-app',
         'private' => true,
+        'engines' => ['node' => '^24.0.0', 'npm' => '>=10'],
+        'devEngines' => [
+            'runtime' => ['name' => 'node', 'version' => '^24.0.0'],
+            'packageManager' => ['name' => 'npm'],
+        ],
         'scripts' => [
             'custom' => 'echo host',
         ],
         'dependencies' => [
             'axios' => '^1.7.0',
+            '@vueuse/core' => $vueUse,
+            '@primeuix/themes' => '^3.1.0',
         ],
         'devDependencies' => [
             'sass' => '^1.93.2',
             'vitest' => '^3.0.0',
+            '@types/node' => $nodeTypes,
         ],
     ];
     $hostContents = json_encode($hostPackage, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES).PHP_EOL;
@@ -1484,16 +1492,59 @@ it('merges manifest-managed existing package json during updates', function (): 
 
     expect($packageJson)->toBeArray()
         ->and($packageJson['name'])->toBe('host-app')
+        ->and($packageJson['engines'])->toBe(['node' => '^24.0.0', 'npm' => '>=10'])
+        ->and($packageJson['devEngines']['runtime'])->toBe([
+            'name' => 'node', 'version' => '^24.0.0',
+        ])
+        ->and($packageJson['devEngines']['packageManager'])->toBe(['name' => 'npm'])
         ->and($packageJson['scripts'])->toHaveKey('custom')
         ->and($packageJson['scripts'])->toHaveKey('build')
         ->and($packageJson['scripts'])->toHaveKey('typecheck:incremental')
         ->and($packageJson['dependencies'])->toHaveKey('axios')
+        ->and($packageJson['dependencies']['@vueuse/core'])->toBe($vueUse)
+        ->and($packageJson['dependencies']['@primeuix/themes'])->toBe('^3.1.0')
+        ->and($packageJson['devDependencies']['@types/node'])->toBe($nodeTypes)
         ->and($packageJson['dependencies'])->toHaveKey('vue')
         ->and($packageJson['devDependencies'])->toHaveKey('vitest')
         ->and($packageJson['devDependencies'])->toHaveKey('@vitejs/plugin-vue')
         ->and($packageJson['devDependencies'])->not->toHaveKey('sass')
         ->and(glob($basePath.'/.core-panel-backups/*/package.json'))->not->toBe([]);
-});
+})->with([
+    ['^14', '^25.6.2'],
+    ['^15', '^26.6.6'],
+]);
+
+it('delivers native TypeScript configuration while preserving host compiler settings', function (bool $existing, string $relativePath): void {
+    $basePath = makePublishBasePath('native-typescript-'.($existing ? 'existing' : 'missing'));
+    mkdir($basePath, 0777, true);
+    $target = $basePath.'/'.$relativePath;
+    if (! is_dir(dirname($target))) {
+        mkdir(dirname($target), 0777, true);
+    }
+    $hostConfig = '{"compilerOptions":{"baseUrl":".","strict":true,"paths":{"@host/*":["./host/*"]}}}';
+    file_put_contents($basePath.'/tsconfig.json', $hostConfig);
+    if ($existing) {
+        file_put_contents($target, '{"extends":"./old.json"}');
+    }
+
+    $this->artisan('core-panel:update', ['--base-path' => $basePath])->assertExitCode(0);
+
+    $manifest = json_decode((string) file_get_contents($basePath.'/storage/app/core-panel/scaffolds.json'), true, 512, JSON_THROW_ON_ERROR);
+
+    expect(file_get_contents($target))->toBe(file_get_contents(__DIR__.'/../../stubs/'.$relativePath))
+        ->and(file_get_contents($basePath.'/tsconfig.json'))->toBe($hostConfig)
+        ->and($manifest['files'][$relativePath] ?? null)->toBeArray();
+
+    if ($existing) {
+        $backups = glob($basePath.'/.core-panel-backups/*/'.$relativePath);
+        expect($backups)->not->toBe([])
+            ->and(file_get_contents($backups[0]))->toBe('{"extends":"./old.json"}');
+    }
+})->with([false, true])->with([
+    'tsconfig.native.json',
+    'scripts/typescript-native/package.json',
+    'scripts/typescript-native/cli.cjs',
+]);
 
 it('creates missing versioned application scaffolds during updates without a previous version baseline', function (): void {
     $basePath = makePublishBasePath('missing-scaffold-no-baseline');
@@ -2042,7 +2093,11 @@ ARG USER_ID=1000
 ARG GROUP_ID=1000
 
 RUN docker-php-serversideup-set-id www-data "${USER_ID}:${GROUP_ID}"
-DOCKERFILE.PHP_EOL.PHP_EOL, '', $currentFiles['Dockerfile']),
+DOCKERFILE.PHP_EOL.PHP_EOL, '', str_replace(
+            'FROM node:26-bookworm AS node',
+            'FROM node:24-bookworm AS node',
+            $currentFiles['Dockerfile'],
+        )),
         'docker-compose.dev.yml' => str_replace(
             [
                 '    user: root'.PHP_EOL,
@@ -4258,7 +4313,11 @@ it('delivers the detached updater helper to missing and managed host scaffolds',
         expect($backups)->not->toBeEmpty()
             ->and(file_get_contents($backups[0]))->toBe($legacy);
     }
-})->with([false, true]);
+})->with([false, true])->with([
+    'tsconfig.native.json',
+    'scripts/typescript-native/package.json',
+    'scripts/typescript-native/cli.cjs',
+]);
 
 it('preserves an unmanaged customized updater during a forced update', function (): void {
     $basePath = makePublishBasePath('customized-detached-updater');
@@ -4300,7 +4359,11 @@ it('publishes the CP favicon on updates and backs up an untracked previous asset
     if ($existing) {
         expect(file_get_contents($backups[0]))->toBe($previous);
     }
-})->with([false, true]);
+})->with([false, true])->with([
+    'tsconfig.native.json',
+    'scripts/typescript-native/package.json',
+    'scripts/typescript-native/cli.cjs',
+]);
 
 it('versions the PWA icon URL with its actual image content', function (): void {
     $stubs = __DIR__.'/../../stubs';

@@ -1,0 +1,10 @@
+{
+    "name": "@core-panel/typescript-native",
+    "version": "0.0.0",
+    "private": true,
+    "license": "MIT",
+    "main": "cli.cjs",
+    "dependencies": {
+        "typescript": "^7.0.2"
+    }
+}

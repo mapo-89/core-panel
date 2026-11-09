@@ -23,6 +23,9 @@ frontend-prettier: ## 🔍 Check frontend formatting with Prettier
 frontend-typecheck: ## 🔍 Run TypeScript checks for frontend code
 	@npm run typecheck
 
+frontend-typecheck-native: ## 🔍 Run optional native TypeScript 7 checks
+	@npm run typecheck:native
+
 frontend-typecheck-incremental: ## 🔍 Run incremental TypeScript checks for frontend code
 	@npm exec vue-tsc -- --noEmit --incremental --tsBuildInfoFile node_modules/.vue-tsc.tsbuildinfo -p tsconfig.json
 

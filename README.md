@@ -17,6 +17,12 @@
 
 `mapo-89/core-panel` is a Laravel 13 admin package and scaffold built around Inertia v3, Vue 3, PrimeVue, Fortify, Passport, Socialite, Horizon, and Wayfinder.
 
+Node.js 24 remains the default frontend build environment; Node.js 26 is also tested. Existing host engine and package-manager settings are preserved. VueUse 14 and 15 and Node type definitions 25 and 26 are supported; managed updates preserve the host's existing selection.
+
+Existing `typecheck`, incremental checks and Make targets keep their Vue/TypeScript 6 behavior. Native TypeScript 7 is available through `npm run typecheck:native` or `make frontend-typecheck-native`. Run `npm run typecheck:all` for both checks, or `npm run typecheck:all:incremental` for separate native and Vue caches. TypeScript 6 remains the compiler API for Vue and ESLint; the native compiler is installed in the private `scripts/typescript-native` tool package and invoked explicitly to avoid binary-name collisions. CI runs both checks. The managed `tsconfig.native.json` inherits the host configuration and clears options removed in TS7 without changing `tsconfig.json`. Hosts with a non-root `baseUrl` must rebase their aliases before opting into native checks.
+
+CorePanel ships MIT-licensed PrimeVue 4 and PrimeUIX Themes 2. Existing host-provided theme overrides remain configurable and are preserved by managed package updates; their licensing remains the host's responsibility. PrimeVue 5 and Themes 3 are not added to the distributed dependency baseline.
+
 > Read-only split repository: this package repository is automatically synchronized from `mapo-89/core-panel-monorepo`.
 > Do not open pull requests or make direct changes here. All development happens in the monorepo.
 
@@ -389,6 +395,10 @@ CorePanel is designed vendor-first where Laravel supports it:
 - package config is loaded by default and only needs publishing when the host app wants to override it
 - translations and Blade views are loaded from the package first and can be overridden through the normal Laravel vendor paths when needed
 - `core-panel:update` keeps frontend overlays vendor-first by default and only refreshes host scaffolds plus explicit opt-in overrides
+
+### Permission 7 And 8 Compatibility
+
+CorePanel supports `spatie/laravel-permission:^7.3 || ^8.3.2`; the workspace lockfile retains version 7. Existing installations can keep their version 7 models and contracts. Hosts with customized role/permission model signatures should declare a direct `spatie/laravel-permission:^7.3` requirement to keep that dependency on version 7 during broad Composer updates. To opt into version 8, use `^8.3.2` and adapt custom `findByName()` and `findOrCreate()` signatures to `BackedEnum|string`. Both lines run the full package tests in CI; existing permission tables need no blanket data migration.
 
 ### Upgrading To 1.6.0 (Breaking)
 

@@ -2,11 +2,19 @@
 
 declare(strict_types=1);
 
+use Composer\InstalledVersions;
 use CorePanel\Tests\FakeUser;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Spatie\Permission\Contracts\Role as RoleContract;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+
+enum CorePanelPermissionUpgradeName: string
+{
+    case Manager = 'enum-manager';
+    case ManageUsers = 'enum-users.manage';
+}
 
 beforeEach(function (): void {
     if (! corePanelTestbenchDatabaseAvailable()) {
@@ -16,6 +24,44 @@ beforeEach(function (): void {
     $this->migrateScaffoldDatabase();
 
     Gate::before(static fn (...$arguments): bool => true);
+});
+
+it('supports backed enum lookups for roles and permissions', function (): void {
+    if (version_compare(InstalledVersions::getVersion('spatie/laravel-permission') ?? '0', '8.0.0', '<')) {
+        $this->markTestSkipped('BackedEnum model lookups are an optional Permission 8 contract.');
+    }
+
+    $role = Role::findOrCreate(CorePanelPermissionUpgradeName::Manager, 'web');
+    $permission = Permission::findOrCreate(CorePanelPermissionUpgradeName::ManageUsers, 'web');
+
+    $role->givePermissionTo($permission);
+
+    expect(Role::findByName(CorePanelPermissionUpgradeName::Manager, 'web')->is($role))->toBeTrue()
+        ->and(Permission::findByName(CorePanelPermissionUpgradeName::ManageUsers, 'web')->getKey())->toBe($permission->getKey())
+        ->and($role->hasPermissionTo($permission))->toBeTrue();
+});
+
+it('retains string-signature custom role models on Permission 7', function (): void {
+    if (version_compare(InstalledVersions::getVersion('spatie/laravel-permission') ?? '0', '8.0.0', '>=')) {
+        $this->markTestSkipped('Legacy string overrides belong to the supported Permission 7 line.');
+    }
+
+    $model = new class extends Role
+    {
+        public static function findByName(string $name, ?string $guardName = null): RoleContract
+        {
+            return parent::findByName($name, $guardName);
+        }
+
+        public static function findOrCreate(string $name, ?string $guardName = null): RoleContract
+        {
+            return parent::findOrCreate($name, $guardName);
+        }
+    };
+
+    $role = $model::findOrCreate('legacy-host-role', 'web');
+
+    expect($model::findByName('legacy-host-role', 'web')->getKey())->toBe($role->getKey());
 });
 
 it('syncs selected permissions when storing a role', function (): void {

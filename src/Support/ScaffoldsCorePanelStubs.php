@@ -108,6 +108,9 @@ final readonly class ScaffoldsCorePanelStubs
         'docker-compose.registry.yml',
         'docker-compose.yml',
         'phpstan.neon.dist',
+        'tsconfig.native.json',
+        'scripts/typescript-native/package.json',
+        'scripts/typescript-native/cli.cjs',
         'updater/Dockerfile',
         'updater/go.mod',
         'updater/main.go',
@@ -892,6 +895,17 @@ final readonly class ScaffoldsCorePanelStubs
             if (in_array($key, ['scripts', 'dependencies', 'devDependencies'], true)) {
                 $hostSection = $hostPackage[$key] ?? [];
                 $scaffoldSection = is_array($value) ? $value : [];
+
+                $optionalDependencies = match ($key) {
+                    'dependencies' => ['@vueuse/core', '@primeuix/themes'],
+                    'devDependencies' => ['@types/node'],
+                    default => [],
+                };
+                foreach ($optionalDependencies as $optionalDependency) {
+                    if (is_array($hostSection) && isset($hostSection[$optionalDependency])) {
+                        $scaffoldSection[$optionalDependency] = $hostSection[$optionalDependency];
+                    }
+                }
 
                 $mergedPackage[$key] = [
                     ...is_array($hostSection) ? $hostSection : [],
@@ -1844,6 +1858,10 @@ PHP,
 
     private static function shouldSkipPath(string $relativePath): bool
     {
+        if (str_contains('/'.$relativePath, '/node_modules/')) {
+            return true;
+        }
+
         if ($relativePath === '.env') {
             return true;
         }
