@@ -1,4 +1,4 @@
-FROM node:24-bookworm AS node
+FROM node:26-bookworm AS node
 
 FROM serversideup/php:8.5-fpm-nginx AS php-extension-base
 

@@ -17,7 +17,7 @@
 
 `mapo-89/core-panel` is a Laravel 13 admin package and scaffold built around Inertia v3, Vue 3, PrimeVue, Fortify, Passport, Socialite, Horizon, and Wayfinder.
 
-Node.js 24 remains the default frontend build environment; Node.js 26 is also tested. Existing host engine and package-manager settings are preserved. VueUse 14 and 15 and Node type definitions 25 and 26 are supported; managed updates preserve the host's existing selection.
+Node.js 24 and 26 remain supported frontend build environments. The Docker build stage uses Node.js 26; existing hosts can continue using Node.js 24. Existing host engine and package-manager settings are preserved. VueUse 14 and 15 and Node type definitions 25 and 26 are supported; managed updates preserve the host's existing selection.
 
 Existing `typecheck`, incremental checks and Make targets keep their Vue/TypeScript 6 behavior. Native TypeScript 7 is available through `npm run typecheck:native` or `make frontend-typecheck-native`. Run `npm run typecheck:all` for both checks, or `npm run typecheck:all:incremental` for separate native and Vue caches. TypeScript 6 remains the compiler API for Vue and ESLint; the native compiler is installed in the private `scripts/typescript-native` tool package and invoked explicitly to avoid binary-name collisions. CI runs both checks. The managed `tsconfig.native.json` inherits the host configuration and clears options removed in TS7 without changing `tsconfig.json`. Hosts with a non-root `baseUrl` must rebase their aliases before opting into native checks.
 

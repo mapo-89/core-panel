@@ -1487,7 +1487,7 @@ it('ships docker scaffolding for package development and skeleton app runtime', 
         ->and($readme)->toContain('APP_IMAGE=registry.example.com/core-panel/app:1.6.0')
         ->and($readme)->toContain('SYSTEM_UPDATER_RUNTIME_SERVICES=app,horizon,scheduler')
         ->and($readme)->toContain('up -d --remove-orphans')
-        ->and($dockerfile)->toContain('FROM node:24-bookworm AS node')
+        ->and($dockerfile)->toContain('FROM node:26-bookworm AS node')
         ->and($dockerfile)->toContain('FROM serversideup/php:8.5-fpm-nginx AS php-extension-base')
         ->and($dockerfile)->toContain('FROM composer-base AS vendor-prod')
         ->and($dockerfile)->toContain('FROM composer-base AS vendor-dev')
