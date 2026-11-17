@@ -19,7 +19,7 @@
         "@lucide/vue": "^1.72.0",
         "@primeuix/themes": "^2.0.3",
         "@vueuse/core": "^14 || ^15",
-        "chokidar": "^5.0.0",
+        "chokidar": "^6.0.0",
         "laravel-vue-i18n": "^2.9.0",
         "primevue": "^4.4.0",
         "vue": "^3.5.45"
