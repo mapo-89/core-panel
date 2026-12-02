@@ -2040,6 +2040,9 @@ it('upgrades every exact 1.5.0 runtime scaffold without a manifest', function ()
 
     foreach ($releasedFiles as $relativePath => $releasedContents) {
         $expectedContents = (string) file_get_contents(__DIR__.'/../../stubs/'.$relativePath);
+        if (in_array($relativePath, ['docker-compose.yml', 'docker-compose.portainer.yml'], true)) {
+            $expectedContents = str_replace('image: postgres:19', 'image: postgres:18', $expectedContents);
+        }
         $backups = glob($basePath.'/.core-panel-backups/*/'.$relativePath);
 
         expect(file_get_contents($basePath.'/'.$relativePath))->toBe($expectedContents)
@@ -2197,6 +2200,9 @@ it('upgrades the exact previous production compose scaffolds with and without pa
 
         foreach ($previousFiles as $relativePath => $previousContents) {
             $expectedContents = (string) file_get_contents(__DIR__.'/../../stubs/'.$relativePath);
+            if (str_contains($previousContents, 'image: postgres:18')) {
+                $expectedContents = str_replace('image: postgres:19', 'image: postgres:18', $expectedContents);
+            }
             $backups = glob($basePath.'/.core-panel-backups/*/'.$relativePath);
 
             expect(file_get_contents($basePath.'/'.$relativePath))->toBe($expectedContents)
@@ -4360,3 +4366,14 @@ it('refreshes managed PWA manifests and configuration to the versioned icon URL'
         expect(file_get_contents($basePath.'/'.$relativePath))->toContain($expected);
     }
 });
+
+it('keeps the existing PostgreSQL image on managed scaffold updates', function (string $image): void {
+    $basePath = makePublishBasePath('preserve-postgres-image');
+    mkdir($basePath, 0777, true);
+    $contents = str_replace('image: postgres:19', 'image: '.$image, file_get_contents(__DIR__.'/../../stubs/docker-compose.yml'));
+    file_put_contents($basePath.'/docker-compose.yml', $contents);
+    seedScaffoldManifest($basePath, 'docker-compose.yml', $contents);
+    $this->artisan('core-panel:update', ['--base-path' => $basePath])->assertExitCode(0);
+    expect(file_get_contents($basePath.'/docker-compose.yml'))->toContain('image: '.$image)
+        ->and(file_get_contents($basePath.'/docker-compose.portainer.yml'))->toContain('image: '.$image);
+})->with(['postgres:18', 'postgres:17-bookworm']);

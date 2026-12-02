@@ -180,7 +180,7 @@ services:
       test: ["CMD", "healthcheck-schedule"]
 
   postgres:
-    image: postgres:18
+    image: postgres:19
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-${DB_DATABASE:-core_panel}}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-${DB_PASSWORD:-core_panel}}

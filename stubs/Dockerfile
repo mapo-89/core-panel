@@ -4,7 +4,7 @@ FROM node:26-bookworm AS node
 
 FROM serversideup/php:${PHP_VERSION}-fpm-nginx AS php-extension-base
 
-ARG POSTGRES_CLIENT_MAJOR=18
+ARG POSTGRES_CLIENT_MAJOR=19
 
 USER root
 WORKDIR /var/www/html

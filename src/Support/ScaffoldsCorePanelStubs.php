@@ -1333,7 +1333,9 @@ PHP,
             return;
         }
 
-        $sourceContents = (string) $this->files->get($sourcePath);
+        $sourceContents = in_array($relativePath, ['docker-compose.yml', 'docker-compose.portainer.yml'], true)
+            ? $this->postgresComposeContentsForHost($relativePath, $sourcePath, $root)
+            : (string) $this->files->get($sourcePath);
         $destinationContents = (string) $this->files->get($destinationPath);
         $sourceHash = hash('sha256', $sourceContents);
         $snapshotPath = $this->scaffoldSnapshotPath($sourceHash);
@@ -1634,6 +1636,10 @@ PHP,
 
     private function scaffoldContentsForHost(string $relativePath, string $sourcePath, string $root): string
     {
+        if (in_array($relativePath, ['docker-compose.yml', 'docker-compose.portainer.yml'], true)) {
+            return $this->postgresComposeContentsForHost($relativePath, $sourcePath, $root);
+        }
+
         if ($relativePath === 'resources/css/app.css') {
             return $this->appCssContentsForHost($sourcePath, $root);
         }
@@ -1643,6 +1649,21 @@ PHP,
         }
 
         return (string) $this->files->get($sourcePath);
+    }
+
+    private function postgresComposeContentsForHost(string $relativePath, string $sourcePath, string $root): string
+    {
+        $contents = (string) $this->files->get($sourcePath);
+        $pattern = '/(^  postgres:\R    image: )([^\r\n]+)/m';
+
+        foreach (array_unique([$relativePath, 'docker-compose.yml', 'docker-compose.portainer.yml']) as $candidate) {
+            $path = $root.'/'.$candidate;
+            if ($this->files->isFile($path) && preg_match($pattern, (string) $this->files->get($path), $matches) === 1) {
+                return preg_replace_callback($pattern, static fn (array $match): string => $match[1].$matches[2], $contents) ?? $contents;
+            }
+        }
+
+        return $contents;
     }
 
     private function manifestContentsForHost(string $sourcePath, string $root): string

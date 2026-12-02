@@ -169,7 +169,7 @@ services:
     mem_reservation: 64m
 
   postgres:
-    image: postgres:18
+    image: postgres:19
     restart: unless-stopped
     container_name: core-panel-postgres
     environment:

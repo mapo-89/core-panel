@@ -257,6 +257,8 @@ The scaffold gives you a working baseline, but most applications should still ma
 
 ## Upgrade To The Unified Docker Application Image
 
+New Docker installations use PostgreSQL 19 and PostgreSQL 19 client tools. Existing Compose scaffolds retain their configured PostgreSQL image on updates. Upgrade existing database volumes separately using PostgreSQL’s supported major-version migration process; changing the image alone is not a database migration.
+
 This one-time upgrade is required when an existing installation still uses separate PHP-FPM and Nginx images. Afterwards, `app`, `horizon`, and `scheduler` run from the same application image. The former `nginx` service is removed, while PostgreSQL, Redis, and `system-updater` remain separate services.
 
 ### 1. Prepare A Maintenance Window And Backups
