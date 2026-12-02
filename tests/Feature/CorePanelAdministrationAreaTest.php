@@ -602,7 +602,7 @@ it('decrypts encrypted backups with previously configured backup encryption code
     $plainBackupPath = $this->backupPath.'/legacy-export.dump';
     $encryptedBackupPath = $this->backupPath.'/legacy-export.dump.enc';
     $decryptedBackupPath = $this->backupPath.'/legacy-export-restored.dump';
-    $expectedSql = "CREATE TABLE example (id INT);\n";
+    $expectedSql = "-- MySQL dump\nCREATE TABLE example (id INT);\n";
 
     File::put($plainBackupPath, $expectedSql);
     writeLegacyEncryptedBackup($plainBackupPath, $encryptedBackupPath, 'ABCD-EFGH-IJKL-MNOP');

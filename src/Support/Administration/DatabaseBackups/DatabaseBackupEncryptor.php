@@ -169,11 +169,27 @@ final class DatabaseBackupEncryptor
         $this->writeStream($target, $this->stripPadding($finalPlaintext));
     }
 
+    /** @param resource $stream */
+    private function validateLegacyBackupFormat($stream): void
+    {
+        rewind($stream);
+        $header = fread($stream, 64);
+
+        if ($header === false || ! str_starts_with($header, 'PGDMP')
+            && ! str_starts_with($header, "SQLite format 3\0")
+            && ! str_starts_with($header, '-- MySQL dump')
+            && ! str_starts_with($header, '-- MariaDB dump')
+            && ! str_starts_with($header, '/*M!999999')
+            && ! str_starts_with($header, '-- PostgreSQL database dump')) {
+            throw new RuntimeException('Legacy database backup format is invalid.');
+        }
+    }
+
     private function attemptDecryptFile(string $sourcePath, string $targetPath, string $code): bool
     {
         $temporaryPath = $targetPath.'.'.bin2hex(random_bytes(8)).'.tmp';
         $source = fopen($sourcePath, 'rb');
-        $target = fopen($temporaryPath, 'wb');
+        $target = fopen($temporaryPath, 'w+b');
 
         if ($source === false || $target === false) {
             if (is_resource($source)) {
@@ -203,6 +219,7 @@ final class DatabaseBackupEncryptor
                 $this->decryptAuthenticatedStream($source, $target, $encryptionKey, $authenticationKey);
             } else {
                 $this->decryptStream($source, $target, $this->legacyEncryptionKey($code));
+                $this->validateLegacyBackupFormat($target);
             }
 
             fclose($source);
