@@ -1720,6 +1720,7 @@
 }
 
 .app-footer {
+    flex-shrink: 0;
     width: 100%;
     margin-top: auto;
     padding: 0.5rem 0 0;
@@ -1736,7 +1737,7 @@
     width: 100%;
     border-top: 1px solid
         color-mix(in srgb, var(--cp-surface-border) 88%, transparent);
-    padding: 0.95rem 0.5rem 1rem;
+    padding: 0.95rem 0.5rem calc(1rem + env(safe-area-inset-bottom, 0px));
     background-color: var(--cp-surface-panel);
 }
 

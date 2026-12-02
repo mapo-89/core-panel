@@ -14,12 +14,17 @@ import TabsRenderer from '@core-panel/components/TabBuilder/TabsRenderer.vue'
 
 import AppLayout from '@core-panel/layouts/AppLayout.vue'
 import ApiSettingsTab from '@core-panel/pages/Admin/Settings/components/ApiSettingsTab.vue'
+import MailServerSettingsTab from '@core-panel/pages/Admin/Settings/components/MailServerSettingsTab.vue'
+import NotificationSettingsTab from '@core-panel/pages/Admin/Settings/components/NotificationSettingsTab.vue'
 import AuthSettingsTab from '@core-panel/pages/Admin/Settings/components/AuthSettingsTab.vue'
 import GeneralSettingsTab from '@core-panel/pages/Admin/Settings/components/GeneralSettingsTab.vue'
 import UiAppearanceSettingsTab from '@core-panel/pages/Admin/Settings/components/UiAppearanceSettingsTab.vue'
 import SettingsGroupPanel from '@core-panel/pages/Admin/Settings/components/SettingsGroupPanel.vue'
 import type {
     ApiTokenManagerPayload,
+    NotificationSettingsPayload,
+    MailServerSettingsPayload,
+    NotificationDeliveryRecord,
     SettingGroupRecord,
     TabsSchema,
 } from '@core-panel/types/core-panel'
@@ -27,17 +32,32 @@ import type {
 const props = withDefaults(
     defineProps<{
         apiTokenManager?: ApiTokenManagerPayload | null
+        mailServerSettings?: MailServerSettingsPayload | null
+        mailTestRecipient?: string
+        notificationDeliveries?: NotificationDeliveryRecord[]
+        notificationSettings?: NotificationSettingsPayload | null
         currentGroup?: string
         groups?: SettingGroupRecord[]
     }>(),
     {
         apiTokenManager: null,
+        notificationSettings: null,
+        mailServerSettings: null,
+        mailTestRecipient: '',
+        notificationDeliveries: () => [],
         currentGroup: 'general',
         groups: () => [],
     },
 )
 
-const visibleGroupKeys = ['general', 'appearance', 'auth', 'api']
+const visibleGroupKeys = [
+    'general',
+    'appearance',
+    'auth',
+    'notifications',
+    'mail',
+    'api',
+]
 
 function normalizeRequestedTab(group: string | undefined): string {
     if (group === 'i18n') {
@@ -60,6 +80,8 @@ const apiTokenCreateRequest = ref(0)
 let cleanupStickyObserver: (() => void) | null = null
 const tabComponents = {
     ApiSettingsTab: markRaw(ApiSettingsTab),
+    NotificationSettingsTab: markRaw(NotificationSettingsTab),
+    MailServerSettingsTab: markRaw(MailServerSettingsTab),
     AuthSettingsTab: markRaw(AuthSettingsTab),
     GeneralSettingsTab: markRaw(GeneralSettingsTab),
     SettingsGroupPanel: markRaw(SettingsGroupPanel),
@@ -97,6 +119,7 @@ const tabIcons: Record<string, string> = {
     files: 'files',
     general: 'settings',
     mail: 'email',
+    notifications: 'bell',
     oauth: 'key',
     security: 'lock',
     storage: 'files',
@@ -113,7 +136,14 @@ const visibleGroups = computed(() =>
 const tabSchema = computed<TabsSchema>(() => ({
     tabs: [...visibleGroups.value]
         .sort((left, right) => {
-            const order = ['general', 'appearance', 'auth', 'api']
+            const order = [
+                'general',
+                'appearance',
+                'auth',
+                'notifications',
+                'mail',
+                'api',
+            ]
             const leftIndex = order.indexOf(left.key)
             const rightIndex = order.indexOf(right.key)
 
@@ -133,37 +163,53 @@ const tabSchema = computed<TabsSchema>(() => ({
         })
         .map((group) => ({
             component:
-                group.key === 'general'
-                    ? 'GeneralSettingsTab'
-                    : group.key === 'appearance'
-                      ? 'UiAppearanceSettingsTab'
-                      : group.key === 'auth'
-                        ? 'AuthSettingsTab'
-                        : group.key === 'api'
-                          ? 'ApiSettingsTab'
-                          : 'SettingsGroupPanel',
+                group.key === 'mail'
+                    ? 'MailServerSettingsTab'
+                    : group.key === 'notifications'
+                      ? 'NotificationSettingsTab'
+                      : group.key === 'general'
+                        ? 'GeneralSettingsTab'
+                        : group.key === 'appearance'
+                          ? 'UiAppearanceSettingsTab'
+                          : group.key === 'auth'
+                            ? 'AuthSettingsTab'
+                            : group.key === 'api'
+                              ? 'ApiSettingsTab'
+                              : 'SettingsGroupPanel',
             componentProps:
-                group.key === 'general'
+                group.key === 'mail'
                     ? {
-                          generalGroup: generalGroup.value ?? group,
-                          languageGroup: languageGroup.value ?? null,
+                          settings: props.mailServerSettings,
+                          testRecipient: props.mailTestRecipient,
+                          deliveries: props.notificationDeliveries,
                       }
-                    : group.key === 'appearance'
+                    : group.key === 'notifications'
                       ? {
-                            appearanceGroup: appearanceGroup.value ?? group,
-                            uiGroup: uiGroup.value,
+                            settings: props.notificationSettings,
+                            deliveries: props.notificationDeliveries,
                         }
-                      : group.key === 'auth'
+                      : group.key === 'general'
                         ? {
-                              authGroup: authGroup.value ?? group,
+                              generalGroup: generalGroup.value ?? group,
+                              languageGroup: languageGroup.value ?? null,
                           }
-                        : group.key === 'api'
+                        : group.key === 'appearance'
                           ? {
-                                apiTokenManager: props.apiTokenManager,
-                                createRequestKey: apiTokenCreateRequest.value,
-                                onRequestCreateToken: requestCreateToken,
+                                appearanceGroup: appearanceGroup.value ?? group,
+                                uiGroup: uiGroup.value,
                             }
-                          : { group },
+                          : group.key === 'auth'
+                            ? {
+                                  authGroup: authGroup.value ?? group,
+                              }
+                            : group.key === 'api'
+                              ? {
+                                    apiTokenManager: props.apiTokenManager,
+                                    createRequestKey:
+                                        apiTokenCreateRequest.value,
+                                    onRequestCreateToken: requestCreateToken,
+                                }
+                              : { group },
             icon: tabIcons[group.key] ?? 'settings',
             key: group.key,
             label: group.label,

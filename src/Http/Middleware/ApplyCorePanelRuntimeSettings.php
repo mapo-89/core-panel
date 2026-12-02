@@ -6,6 +6,7 @@ namespace CorePanel\Http\Middleware;
 
 use Closure;
 use CorePanel\Support\Locale\SupportedLocales;
+use CorePanel\Support\Mail\RuntimeMailSettings;
 use CorePanel\Support\Settings\SettingsRepository;
 use Illuminate\Http\Request;
 use Laravel\Fortify\Features;
@@ -183,7 +184,13 @@ final readonly class ApplyCorePanelRuntimeSettings
         config()->set('core-panel.i18n.fallback_locale', config('app.fallback_locale'));
         config()->set('core-panel.i18n.supported_locales', $supportedLocaleCodes);
 
-        return $next($request);
+        $mail = app(RuntimeMailSettings::class);
+        $mail->begin($request);
+        try {
+            return $next($request);
+        } finally {
+            $mail->end($request);
+        }
     }
 
     private function normalizeSocialiteRedirect(Request $request, mixed $redirect, string $fallback): string

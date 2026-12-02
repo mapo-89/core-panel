@@ -646,3 +646,31 @@ php artisan core-panel:publish --tag=views
 ## License
 
 CorePanel is released under the [MIT license](./LICENSE.md).
+
+## Operational notifications
+
+Settings → Notifications configures Gotify and email independently. Email uses the server configured under Settings → Email, or the environment’s Laravel mail transport until SMTP settings have been saved. Gotify application tokens are encrypted at rest and never returned to the settings form; an empty token keeps the saved value. Test actions use saved settings and queue real deliveries. The last ten delivery statuses are shown in settings.
+
+Applications publish a notification through the shared service:
+
+```php
+app(\CorePanel\Support\Notifications\OperationsNotifier::class)->send(
+    incidentKey: 'installation:17:update-batch:'.$batchId.':failed',
+    title: 'Installation 17: update failed',
+    message: 'Multiscrape could not be updated. Check the installation.',
+    level: 'error', // info, warning, error
+    url: route('installations.show', 17),
+);
+```
+
+Use a stable incident key for repeated reports of the same occurrence and a new key for a later occurrence. Each enabled channel gets its own delivery and retry lifecycle. Messages must contain no credentials. Payloads are encrypted in `core_panel_notification_deliveries`; only record IDs enter the encrypted queue jobs. Run migrations after upgrading, keep the default queue worker and scheduler active, and keep `retry_after` above the job timeout of 30 seconds. The scheduler requeues abandoned pending deliveries after 15 minutes; failed deliveries are not automatically revived. Provider errors are sanitized before logging. Delivery is at least once: an interruption immediately after a provider accepts a message can still produce a duplicate on retry.
+
+Domain-specific failures must be reported by the host application through this service. Monitoring a stopped scheduler or worker needs an independent external check; this notification queue cannot monitor its own outage reliably.
+
+### SMTP server configuration
+
+Settings → Email configures a custom SMTP host, port, STARTTLS (required), implicit TLS or an unencrypted relay, optional authentication and the sender address/name. Saved SMTP settings automatically override the environment’s mail configuration without an activation switch. Until SMTP settings have been saved, the environment’s mail configuration remains in effect. Passwords are encrypted in the private `mail_server` settings group; blank input retains the previous value, while clearing explicitly overrides an environment password. The UI never receives the password.
+
+The runtime configuration applies to HTTP requests and queue jobs, including authentication emails and operational notifications. Cached mailers are discarded when entering and leaving a context, and the previous mail configuration is restored after successful or failed jobs. Long-running workers read the current server settings for each job. Applications that send mail directly from a custom console command can wrap that operation with `app(\CorePanel\Support\Mail\RuntimeMailSettings::class)->run(fn () => /* send mail */);`.
+
+A test email can be queued to an explicit recipient independently of the operational email channel. It uses the saved SMTP configuration; its delivery status appears in the Email tab. Queue jobs contain no SMTP credentials. Saving settings does not send mail automatically.

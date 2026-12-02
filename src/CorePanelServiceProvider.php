@@ -8,6 +8,7 @@ use CorePanel\Console\AssignSuperAdminCommand;
 use CorePanel\Console\CleanActivityLogsCommand;
 use CorePanel\Console\ConvertMySqlDatetimesCommand;
 use CorePanel\Console\ConvertTimestampsToTimestamptzCommand;
+use CorePanel\Console\DispatchPendingNotificationsCommand;
 use CorePanel\Console\InstallCommand;
 use CorePanel\Console\MakeActionCommand;
 use CorePanel\Console\MakeCrudCommand;
@@ -82,6 +83,7 @@ use CorePanel\Support\Install\AppServiceProviderMerger;
 use CorePanel\Support\Install\BackupManager;
 use CorePanel\Support\Install\CorePanelInstaller;
 use CorePanel\Support\LocaleResolver as RequestLocaleResolver;
+use CorePanel\Support\Mail\RuntimeMailSettings;
 use CorePanel\Support\Media\CorePanelMediaPathGenerator;
 use CorePanel\Support\Media\MediaService;
 use CorePanel\Support\Migrations\HostMigrationExecutor;
@@ -119,6 +121,10 @@ use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Queue\Events\JobExceptionOccurred;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Queue\Events\JobProcessed;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Horizon\Horizon;
@@ -195,6 +201,7 @@ final class CorePanelServiceProvider extends PackageServiceProvider
         $this->app->scoped(RevokeBrowserSession::class);
         $this->app->scoped(SecurityHeaderConfig::class);
         $this->app->singleton(CorePanelSchedule::class);
+        $this->app->singleton(RuntimeMailSettings::class);
         $this->app->scoped(SocialAccountStore::class);
         $this->app->scoped(SocialiteProviderRegistry::class);
         $this->app->scoped(SocialUserManager::class);
@@ -214,6 +221,7 @@ final class CorePanelServiceProvider extends PackageServiceProvider
             ->hasRoutes('api')
             ->hasCommands([
                 AssignSuperAdminCommand::class,
+                DispatchPendingNotificationsCommand::class,
                 CleanActivityLogsCommand::class,
                 ConvertTimestampsToTimestamptzCommand::class,
                 ConvertMySqlDatetimesCommand::class,
@@ -249,6 +257,17 @@ final class CorePanelServiceProvider extends PackageServiceProvider
         if (in_array(config('activitylog.activity_model'), [null, SpatieActivity::class], true)) {
             config()->set('activitylog.activity_model', Activity::class);
         }
+
+        $this->app->booted(function (): void {
+            Event::listen(JobProcessing::class, function ($event): void {
+                app(RuntimeMailSettings::class)->begin($event->job);
+            });
+            foreach ([JobProcessed::class, JobExceptionOccurred::class, JobFailed::class] as $eventClass) {
+                Event::listen($eventClass, function ($event): void {
+                    app(RuntimeMailSettings::class)->end($event->job);
+                });
+            }
+        });
 
         $router = $this->app['router'];
 

@@ -327,3 +327,30 @@ export type {
     FormTranslatedMap,
     WayfinderAction,
 } from '@core-panel/components/FormBuilder/types'
+
+export interface NotificationSettingsPayload {
+    gotify_enabled: boolean
+    gotify_url: string
+    has_gotify_token: boolean
+    mail_enabled: boolean
+    mail_recipients: string[]
+}
+
+export interface NotificationDeliveryRecord {
+    id: string
+    channel: string
+    status: string
+    created_at: string
+    last_error: string | null
+}
+
+export interface MailServerSettingsPayload {
+    configured: boolean
+    host: string
+    port: number
+    encryption: 'starttls' | 'tls' | 'none'
+    username: string
+    has_password: boolean
+    from_address: string
+    from_name: string
+}

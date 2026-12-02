@@ -252,7 +252,7 @@ const socialAvatarPrompt = computed(() => page.props.flash?.socialAvatarPrompt)
 </script>
 
 <template>
-    <div class="flex h-screen overflow-hidden bg-[var(--cp-surface-canvas)]">
+    <div class="flex h-dvh overflow-hidden bg-[var(--cp-surface-canvas)]">
         <AppToast />
         <ConfirmDialog />
         <DynamicDialog />

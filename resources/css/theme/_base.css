@@ -117,7 +117,7 @@
     }
 
     body {
-        min-height: 100vh;
+        min-height: 100dvh;
         font-family: var(--cp-font-sans);
         background: var(--cp-surface-canvas);
         color: var(--cp-text-primary);

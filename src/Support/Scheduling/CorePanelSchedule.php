@@ -24,6 +24,8 @@ final class CorePanelSchedule
 
         $this->registered[$schedule] = true;
 
+        $schedule->command('core-panel:notifications:dispatch')->everyMinute()->withoutOverlapping(2);
+
         if ((bool) config('core-panel.horizon.enabled', true) && app()->bound('command.horizon.snapshot')) {
             $schedule->command('horizon:snapshot')->everyFiveMinutes();
         }

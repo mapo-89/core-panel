@@ -3369,10 +3369,10 @@ it('surfaces api token management inside the settings workspace', function (): v
     $settingsSchema = file_get_contents(__DIR__.'/../../src/Support/Settings/SettingsSchema.php');
 
     expect($settingsIndex)->toContain("import ApiSettingsTab from '@core-panel/pages/Admin/Settings/components/ApiSettingsTab.vue'")
-        ->and($settingsIndex)->toContain("const visibleGroupKeys = ['general', 'appearance', 'auth', 'api']")
+        ->and($settingsIndex)->toMatch("/const visibleGroupKeys = \\[\\s*'general',\\s*'appearance',\\s*'auth',\\s*'notifications',\\s*'mail',\\s*'api',?\\s*\\]/")
         ->and($settingsIndex)->toContain("'ApiSettingsTab'")
         ->and($settingsIndex)->toContain('apiTokenManager: props.apiTokenManager')
-        ->and($settingsIndex)->toContain('createRequestKey: apiTokenCreateRequest.value')
+        ->and($settingsIndex)->toMatch('/createRequestKey:\s*apiTokenCreateRequest\.value/')
         ->and($settingsIndex)->toContain('onRequestCreateToken: requestCreateToken')
         ->and($apiSettingsTab)->toContain("import ApiTokenManager from '@core-panel/pages/Admin/ApiTokens/components/ApiTokenManager.vue'")
         ->and($apiSettingsTab)->toContain("import AppIcon from '@core-panel/components/AppIcon.vue'")
