@@ -26,7 +26,7 @@ class UserGroup extends Model
         /** @var class-string<Model> $userModel */
         $userModel = (string) config('core-panel.user_model');
 
-        return $this->belongsToMany($userModel, 'user_group_user')
+        return $this->belongsToMany($userModel, 'user_group_user', 'user_group_id', 'user_id')
             ->withTimestamps()
             ->orderBy('last_name')
             ->orderBy('first_name');

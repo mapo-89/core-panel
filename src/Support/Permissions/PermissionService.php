@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CorePanel\Support\Permissions;
 
+use CorePanel\Support\UserGroups\GroupPermissionService;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -42,6 +43,10 @@ final class PermissionService
 
     public function userHasAssignedPermission(Authenticatable $user, string $permission): bool
     {
+        if (app(GroupPermissionService::class)->allows($user, $permission)) {
+            return true;
+        }
+
         if (! method_exists($user, 'hasPermissionTo')) {
             return $this->userHas($user, $permission);
         }

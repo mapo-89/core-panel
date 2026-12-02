@@ -36,7 +36,7 @@ final class UpdateUserRequest extends FormRequest
             'password' => ['nullable', 'string', 'confirmed', 'min:8'],
             'remove_avatar' => ['sometimes', 'boolean'],
             'user_group_ids' => ['array'],
-            'user_group_ids.*' => ['integer', Rule::exists($userGroupModel->getTable(), 'id')],
+            'user_group_ids.*' => ['integer', Rule::exists($userGroupModel->getTable(), 'id')->whereNull('deleted_at')],
             'role_names' => ['array'],
             'role_names.*' => ['string', 'max:255'],
         ];

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CorePanel\Support\Users;
 
+use CorePanel\Support\UserGroups\GroupPermissionService;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -368,10 +369,10 @@ final class UserModelManager
                 ->values()
                 ->all();
 
-            return $permissions;
+            return array_values(array_unique([...$permissions, ...app(GroupPermissionService::class)->namesForUser($user)]));
         }
 
-        return [];
+        return app(GroupPermissionService::class)->namesForUser($user);
     }
 
     public function hasColumn(string $column): bool

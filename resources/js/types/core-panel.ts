@@ -84,6 +84,7 @@ export type RoleRecord = {
 }
 
 export type UserGroupRecord = {
+    permissions?: string[]
     id: string
     name: string
     color: string
@@ -186,11 +187,7 @@ export type ActivityLogRecord = {
 export type AuthenticationLogRecord = {
     authMethod: string
     authenticationResult:
-        | 'expired'
-        | 'failed'
-        | 'logout'
-        | 'revoked'
-        | 'successful'
+        'expired' | 'failed' | 'logout' | 'revoked' | 'successful'
     browser: string | null
     deviceName: string | null
     deviceType: string | null

@@ -35,9 +35,9 @@ final readonly class UpdateUserAction
      *     user_group_ids?:list<int|string>
      * }  $attributes
      */
-    public function execute(Model $user, array $attributes): Model
+    public function execute(Model $user, array $attributes, ?Authenticatable $actor = null): Model
     {
-        return DB::transaction(function () use ($user, $attributes): Model {
+        return DB::transaction(function () use ($user, $attributes, $actor): Model {
             $payload = [
                 'first_name' => $attributes['first_name'],
                 'last_name' => $attributes['last_name'],
@@ -82,10 +82,9 @@ final readonly class UpdateUserAction
 
             $this->assignRoles->execute($user, $attributes['role_names'] ?? []);
 
-            $this->assignUserGroups->execute(
-                $user,
-                $attributes['user_group_ids'] ?? [],
-            );
+            if (array_key_exists('user_group_ids', $attributes)) {
+                $this->assignUserGroups->execute($user, $attributes['user_group_ids'], $actor);
+            }
 
             return $user->refresh()->load($this->users->relations());
         });

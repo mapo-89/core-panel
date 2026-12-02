@@ -6,6 +6,7 @@ namespace CorePanel\Domain\User\Actions;
 
 use CorePanel\Support\Media\MediaService;
 use CorePanel\Support\Users\UserModelManager;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -34,9 +35,9 @@ final readonly class CreateUserAction
      *     user_group_ids?:list<int|string>
      * }  $attributes
      */
-    public function execute(array $attributes): Model
+    public function execute(array $attributes, ?Authenticatable $actor = null): Model
     {
-        return DB::transaction(function () use ($attributes): Model {
+        return DB::transaction(function () use ($attributes, $actor): Model {
             $user = $this->users->newModel();
 
             $payload = [
@@ -86,6 +87,7 @@ final readonly class CreateUserAction
             $this->assignUserGroups->execute(
                 $user,
                 $attributes['user_group_ids'] ?? [],
+                $actor,
             );
 
             return $user->refresh()->load($this->users->relations());

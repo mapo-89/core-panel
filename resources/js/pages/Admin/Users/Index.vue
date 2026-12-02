@@ -64,6 +64,7 @@ const props = defineProps<{
         value: string
     }>
     userGroups: UserGroupRecord[]
+    groupPermissionOptions?: PermissionRecord[]
     users: UserRecord[]
     usersTable: {
         pagination: DataTablePagination
@@ -105,6 +106,8 @@ const tabSchema = computed<TabsSchema>(() => ({
                   component: 'UserGroupsTab',
                   componentProps: {
                       userGroups: props.userGroups,
+                      permissionOptions: props.groupPermissionOptions ?? [],
+                      permissionGroups: props.permissionGroups,
                   },
                   icon: 'sitemap',
                   key: 'user_groups',

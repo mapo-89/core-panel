@@ -170,9 +170,7 @@ function updateFormFields(value: Record<string, unknown>): void {
             ? null
             : String(value.role_name)
     props.form.status = (value.status ?? 'active') as
-        | 'active'
-        | 'inactive'
-        | 'blocked'
+        'active' | 'inactive' | 'blocked'
     props.form.user_group_ids = Array.isArray(value.user_group_ids)
         ? value.user_group_ids.map((entry) => String(entry))
         : []
@@ -247,6 +245,7 @@ function updateFormFields(value: Record<string, unknown>): void {
                         display="chip"
                         option-label="label"
                         option-value="value"
+                        option-disabled="disabled"
                         :selected-items-label="
                             $t('page-user-groups.selected_count')
                         "

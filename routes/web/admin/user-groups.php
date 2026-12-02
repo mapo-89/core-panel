@@ -11,3 +11,5 @@ Route::post('/user-groups/preview', [UserGroupController::class, 'preview'])->na
 Route::post('/user-groups/import', [UserGroupController::class, 'import'])->name('user-groups.import');
 Route::put('/user-groups/{user_group}', [UserGroupController::class, 'update'])->name('user-groups.update');
 Route::delete('/user-groups/{user_group}', [UserGroupController::class, 'destroy'])->name('user-groups.destroy');
+
+Route::put('/user-groups/{user_group}/permissions', [UserGroupController::class, 'updatePermissions'])->name('user-groups.permissions.update');

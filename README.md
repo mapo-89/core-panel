@@ -398,6 +398,12 @@ CorePanel is designed vendor-first where Laravel supports it:
 - translations and Blade views are loaded from the package first and can be overridden through the normal Laravel vendor paths when needed
 - `core-panel:update` keeps frontend overlays vendor-first by default and only refreshes host scaffolds plus explicit opt-in overrides
 
+### User group permissions
+
+Under Users → User groups, open a group's permissions using the shield action. Selected permissions are added to the effective permissions of all active group members. Role and direct user grants remain independent; removing a group or its permission revokes only that group's contribution. Managing group permissions requires both group update access and role-management access (roles.update). Changing memberships of groups with assigned permissions also requires role-management access. Imports never import permission grants.
+
+Group grants apply to Laravel Gate / can(), CorePanel policies and middleware, and the effective permission list shared with the frontend. Consumers using Spatie's direct hasPermissionTo() method can use Laravel's can() or CorePanel's GroupPermissionService in addition to the existing direct check. The separate pivot is migrated in the active database (including tenant databases); Spatie's optional teams mode is not combined with CorePanel groups.
+
 ### Permission 7 And 8 Compatibility
 
 CorePanel supports `spatie/laravel-permission:^7.3 || ^8.3.2`; the workspace lockfile retains version 7. Existing installations can keep their version 7 models and contracts. Hosts with customized role/permission model signatures should declare a direct `spatie/laravel-permission:^7.3` requirement to keep that dependency on version 7 during broad Composer updates. To opt into version 8, use `^8.3.2` and adapt custom `findByName()` and `findOrCreate()` signatures to `BackedEnum|string`. Both lines run the full package tests in CI; existing permission tables need no blanket data migration.

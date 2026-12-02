@@ -105,6 +105,7 @@ use CorePanel\Support\Socialite\SocialAccountStore;
 use CorePanel\Support\Socialite\SocialiteProviderRegistry;
 use CorePanel\Support\Socialite\SocialUserManager;
 use CorePanel\Support\Translation\TranslationService;
+use CorePanel\Support\UserGroups\GroupPermissionService;
 use CorePanel\Support\UserGroups\UserGroupModelManager;
 use CorePanel\Support\Users\UserModelManager;
 use Illuminate\Auth\Events\Failed;
@@ -113,6 +114,7 @@ use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Events\ConnectionEstablished;
@@ -257,6 +259,18 @@ final class CorePanelServiceProvider extends PackageServiceProvider
         if ($this->shouldLoadFallbackWebRoutes()) {
             $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
         }
+
+        Gate::before(static function (mixed $user, string $ability, array $arguments = []): ?bool {
+            if (! $user instanceof Authenticatable) {
+                return null;
+            }
+
+            if ($arguments !== [] && (count($arguments) !== 1 || ! is_string($arguments[0]) || class_exists($arguments[0]))) {
+                return null;
+            }
+
+            return app(GroupPermissionService::class)->allows($user, $ability, $arguments[0] ?? null) ?: null;
+        });
 
         Gate::policy(ManagedFile::class, FilePolicy::class);
         Gate::policy(Form::class, FormPolicy::class);

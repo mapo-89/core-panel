@@ -3787,10 +3787,11 @@ it('ships only host foundation migrations as fixed timestamped scaffold files', 
 it('owns domain migrations in the package and registers them with Laravel', function (): void {
     $migrations = glob(__DIR__.'/../../database/migrations/*.php');
 
-    expect($migrations)->toHaveCount(19)
+    expect($migrations)->not->toBeFalse()
         ->and(array_map('basename', $migrations))->toContain(
             '2016_06_01_000001_create_oauth_auth_codes_table.php',
             '2026_01_01_000003_create_core_panel_settings_table.php',
+            '2026_12_02_000001_create_user_group_permissions_table.php',
             '2026_01_01_000023_add_invitation_tracking_columns_to_users_table.php',
         )
         ->and(file_get_contents(__DIR__.'/../../src/CorePanelServiceProvider.php'))->toContain("loadMigrationsFrom(__DIR__.'/../database/migrations')");

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace CorePanel\Domain\User\Actions;
 
+use CorePanel\Support\UserGroups\GroupPermissionService;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 
 final class AssignUserGroupsAction
@@ -11,7 +13,7 @@ final class AssignUserGroupsAction
     /**
      * @param  list<string|int>  $userGroupIds
      */
-    public function execute(Model $user, array $userGroupIds): void
+    public function execute(Model $user, array $userGroupIds, ?Authenticatable $actor = null): void
     {
         if (! method_exists($user, 'userGroups')) {
             return;
@@ -23,6 +25,9 @@ final class AssignUserGroupsAction
             return;
         }
 
+        if ($actor !== null) {
+            app(GroupPermissionService::class)->authorizeMembershipChanges($actor, $user, $userGroupIds);
+        }
         $relation->sync($userGroupIds);
     }
 }

@@ -9,7 +9,12 @@ return [
     'delete_header' => 'Benutzergruppe löschen',
     'description' => 'Verwalte Gruppen, denen Benutzer zugeordnet werden können.',
     'edit' => 'Benutzergruppe bearbeiten',
+    'permissions_title' => 'Berechtigungen für :name',
+    'permissions_description' => 'Die ausgewählten Rechte gelten für alle Mitglieder dieser Gruppe zusätzlich zu ihren Rollen.',
+    'toggle_permissions' => 'Alle umschalten',
+    'invalid_permissions' => 'Ungültige Berechtigungen.',
     'groups' => [
+        'permissions_updated' => 'Berechtigungen der Benutzergruppe wurden gespeichert.',
         'created' => 'Benutzergruppe wurde erstellt.',
         'deleted' => 'Benutzergruppe wurde gelöscht.',
         'imported' => ':created Gruppen erstellt, :updated Gruppen aktualisiert.',

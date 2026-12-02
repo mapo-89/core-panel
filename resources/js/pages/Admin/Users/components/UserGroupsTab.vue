@@ -8,14 +8,20 @@ import { useDialog } from 'primevue/usedialog'
 import AppIcon from '@core-panel/components/AppIcon.vue'
 import ConfirmActionDialog from '@core-panel/components/Dialogs/ConfirmActionDialog.vue'
 import { useDateTime } from '@core-panel/composables/useDateTime'
+import UserGroupPermissionsDialog from '@core-panel/pages/Admin/UserGroups/components/UserGroupPermissionsDialog.vue'
 import UserGroupForm from '@core-panel/pages/Admin/UserGroups/components/UserGroupForm.vue'
 import userGroupRoutes from '@/routes/core-panel/user-groups'
 import TableBuilderDataTable from '@core-panel/components/TableBuilder/DataTable.vue'
-import type { UserGroupRecord } from '@core-panel/types/core-panel'
+import type {
+    PermissionRecord,
+    UserGroupRecord,
+} from '@core-panel/types/core-panel'
 import type { DataTableSchema } from '@core-panel/components/TableBuilder/types'
 
 const props = defineProps<{
     userGroups: UserGroupRecord[]
+    permissionOptions?: PermissionRecord[]
+    permissionGroups?: Record<string, string>
 }>()
 
 const dialog = useDialog()
@@ -44,6 +50,19 @@ const tableSchema = computed<DataTableSchema>(() => ({
             label: null,
             meta: {
                 labelKey: 'page-user-groups.members',
+                localSortType: 'number',
+            },
+            searchable: false,
+            sortable: true,
+            toggleable: true,
+            type: 'text',
+            visible: true,
+        },
+        {
+            key: 'permissionsCount',
+            label: null,
+            meta: {
+                labelKey: 'common.ui.permissions',
                 localSortType: 'number',
             },
             searchable: false,
@@ -85,12 +104,14 @@ const tableSchema = computed<DataTableSchema>(() => ({
         id: userGroup.id,
         name: userGroup.name,
         usersCount: userGroup.usersCount,
+        permissions: userGroup.permissions ?? [],
+        permissionsCount: userGroup.permissions?.length ?? 0,
     })),
     state: {
         filters: {},
         search: '',
         sort: 'name',
-        visibleColumns: ['name', 'usersCount', 'createdAt'],
+        visibleColumns: ['name', 'usersCount', 'permissionsCount', 'createdAt'],
     },
 }))
 
@@ -112,6 +133,24 @@ function openEditDialog(userGroup: UserGroupRecord): void {
             style: {
                 width: 'min(32rem, 92vw)',
             },
+        },
+    })
+}
+
+function openPermissionsDialog(userGroup: UserGroupRecord): void {
+    dialog.open(UserGroupPermissionsDialog, {
+        data: {
+            userGroup,
+            permissions: props.permissionOptions ?? [],
+            permissionGroups: props.permissionGroups ?? {},
+            onSaved: refresh,
+        },
+        props: {
+            header: trans('page-user-groups.permissions_title', {
+                name: userGroup.name,
+            }),
+            modal: true,
+            style: { width: 'min(44rem, 94vw)' },
         },
     })
 }
@@ -187,6 +226,17 @@ function formatCreatedAt(value: string | null | undefined): string {
 
             <template #row-actions="{ row }">
                 <div class="flex items-center justify-end gap-1.5">
+                    <Button
+                        v-if="permissionOptions?.length"
+                        :aria-label="$t('common.ui.permissions')"
+                        class="cp-datatable__action-button"
+                        outlined
+                        severity="secondary"
+                        size="small"
+                        @click="openPermissionsDialog(row as UserGroupRecord)"
+                    >
+                        <AppIcon name="shield" />
+                    </Button>
                     <Button
                         :aria-label="$t('common.ui.edit')"
                         class="cp-datatable__action-button"

@@ -9,7 +9,12 @@ return [
     'delete_header' => 'Delete user group',
     'description' => 'Manage groups that users can be assigned to.',
     'edit' => 'Edit user group',
+    'permissions_title' => 'Permissions for :name',
+    'permissions_description' => 'Selected permissions apply to all members of this group in addition to their roles.',
+    'toggle_permissions' => 'Toggle all',
+    'invalid_permissions' => 'Invalid permissions.',
     'groups' => [
+        'permissions_updated' => 'User group permissions saved.',
         'created' => 'User group has been created.',
         'deleted' => 'User group has been deleted.',
         'imported' => ':created groups created, :updated groups updated.',

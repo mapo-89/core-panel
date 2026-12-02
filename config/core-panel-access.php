@@ -97,6 +97,7 @@ return [
         'core-panel.system-updates.settings.update' => 'system-updates.update',
         'core-panel.system-updates.update' => 'system-updates.update',
         'core-panel.user-groups.import' => 'user-groups.create',
+        'core-panel.user-groups.permissions.update' => 'user-groups.update',
         'core-panel.user-groups.preview' => 'user-groups.create',
         'core-panel.users.avatar.destroy' => 'users.update',
         'core-panel.users.avatar.store' => 'users.update',

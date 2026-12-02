@@ -13,7 +13,7 @@ use CorePanel\Support\Locale\SupportedLocales;
 use CorePanel\Support\Permissions\CorePanelAccess;
 use CorePanel\Support\Permissions\PermissionService;
 use CorePanel\Support\Socialite\SocialiteProviderRegistry;
-use CorePanel\Support\UserGroups\UserGroupModelManager;
+use CorePanel\Support\UserGroups\GroupPermissionService;
 use CorePanel\Support\Users\UserModelManager;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
@@ -29,7 +29,6 @@ final class UserProfileController extends Controller
         private readonly UserModelManager $users,
         private readonly PermissionService $permissions,
         private readonly CorePanelAccess $access,
-        private readonly UserGroupModelManager $userGroups,
         private readonly UpdateUserAction $updateUser,
         private readonly ActivityLogService $activityLog,
         private readonly SocialiteProviderRegistry $socialite,
@@ -59,7 +58,7 @@ final class UserProfileController extends Controller
             'sessionsEnabled' => config('session.driver') === 'database',
             'socialAccounts' => $this->socialite->linkedAccountsFor($target),
             'socialProviders' => $this->socialite->enabledProviders(),
-            'userGroupOptions' => $this->userGroupOptions(),
+            'userGroupOptions' => app(GroupPermissionService::class)->groupOptions($request->user()),
             'user' => UserResource::make($target)->resolve(),
         ]);
     }
@@ -83,7 +82,7 @@ final class UserProfileController extends Controller
                     (string) $role->getAttribute('name') => $this->access->roleLabel((string) $role->getAttribute('name')),
                 ])
                 ->all(),
-            'userGroupOptions' => $this->userGroupOptions(),
+            'userGroupOptions' => app(GroupPermissionService::class)->groupOptions($request->user()),
             'user' => UserResource::make($target)->resolve(),
         ]);
     }
@@ -96,7 +95,7 @@ final class UserProfileController extends Controller
         $trackedAttributes = $this->trackedUserActivityAttributes();
         $originalAttributes = $this->captureTrackedAttributes($target, $trackedAttributes);
 
-        $updatedUser = $this->updateUser->execute($target, $request->validated());
+        $updatedUser = $this->updateUser->execute($target, $request->validated(), $request->user());
 
         $this->activityLog
             ->withCauser($request->user())
@@ -105,25 +104,6 @@ final class UserProfileController extends Controller
         return redirect()
             ->route('core-panel.users.show', $updatedUser->getKey())
             ->with('status', __('page-users.users.updated'));
-    }
-
-    /**
-     * @return list<array{label:string,value:string,color:string}>
-     */
-    private function userGroupOptions(): array
-    {
-        $modelClass = $this->userGroups->modelClass();
-
-        return $modelClass::query()
-            ->orderBy('name')
-            ->get(['id', 'name', 'color'])
-            ->map(static fn ($userGroup): array => [
-                'label' => (string) $userGroup->getAttribute('name'),
-                'value' => (string) $userGroup->getKey(),
-                'color' => (string) ($userGroup->getAttribute('color') ?: '#6366F1'),
-            ])
-            ->values()
-            ->all();
     }
 
     /**

@@ -19,8 +19,10 @@ use CorePanel\Support\Permissions\PermissionService;
 use CorePanel\Support\Query\AllowedQuery;
 use CorePanel\Support\Query\QueryBuilderAdapter;
 use CorePanel\Support\Settings\SettingsRepository;
+use CorePanel\Support\UserGroups\GroupPermissionService;
 use CorePanel\Support\UserGroups\UserGroupModelManager;
 use CorePanel\Support\Users\UserModelManager;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -128,7 +130,7 @@ final class UserController extends Controller
             'activeTab' => $activeTab,
             'locales' => SupportedLocales::codes(),
             'permissionDefaults' => $canViewRoleTab ? CorePanelPermissions::defaults() : [],
-            'permissionGroups' => $canViewRoleTab ? $this->access->groupLabels() : [],
+            'permissionGroups' => ($canViewRoleTab || $canViewUserGroupTab) ? $this->access->groupLabels() : [],
             'permissions' => $canViewRoleTab ? $this->permissions->permissions()
                 ->map(fn ($permission): array => PermissionData::fromModel($permission, $this->access)->toArray())
                 ->values()
@@ -147,8 +149,11 @@ final class UserController extends Controller
                 ->map(static fn ($role): array => RoleData::fromModel($role)->toArray())
                 ->values()
                 ->all(),
-            'userGroupOptions' => $this->userGroupOptions(),
+            'userGroupOptions' => app(GroupPermissionService::class)->groupOptions($request->user()),
             'userGroups' => $canViewUserGroupTab ? $this->userGroupRows() : [],
+            'groupPermissionOptions' => $canViewUserGroupTab && app(GroupPermissionService::class)->canManage($actor)
+                && $this->permissions->userHas($actor, 'user-groups.update')
+                ? app(GroupPermissionService::class)->catalog()->map(fn (Model $permission): array => PermissionData::fromModel($permission, $this->access)->toArray())->all() : [],
             'users' => UserResource::collection($users->items())->resolve(),
             'usersTable' => [
                 'pagination' => [
@@ -204,7 +209,7 @@ final class UserController extends Controller
                     (string) $role->getAttribute('name') => $this->access->roleLabel((string) $role->getAttribute('name')),
                 ])
                 ->all(),
-            'userGroupOptions' => $this->userGroupOptions(),
+            'userGroupOptions' => app(GroupPermissionService::class)->groupOptions($request->user()),
         ]);
     }
 
@@ -218,7 +223,7 @@ final class UserController extends Controller
                 ->with('error', __('page-users.users.invitation_requires_password_reset'));
         }
 
-        $user = $this->createUser->execute($request->validated());
+        $user = $this->createUser->execute($request->validated(), $request->user());
         $this->sendUserInvitation->execute($user);
 
         $this->activityLog
@@ -260,46 +265,28 @@ final class UserController extends Controller
     }
 
     /**
-     * @return list<array{label:string,value:string,color:string}>
-     */
-    private function userGroupOptions(): array
-    {
-        $modelClass = $this->userGroups->modelClass();
-
-        return $modelClass::query()
-            ->orderBy('name')
-            ->get(['id', 'name', 'color'])
-            ->map(static fn ($userGroup): array => [
-                'label' => (string) $userGroup->getAttribute('name'),
-                'value' => (string) $userGroup->getKey(),
-                'color' => (string) ($userGroup->getAttribute('color') ?: '#6366F1'),
-            ])
-            ->values()
-            ->all();
-    }
-
-    /**
-     * @return list<array{id:string,name:string,color:string,usersCount:int,createdAt:?string}>
+     * @return list<array{id:string,name:string,color:string,usersCount:int,createdAt:?string,permissions:list<string>}>
      */
     private function userGroupRows(): array
     {
         $modelClass = $this->userGroups->modelClass();
 
-        return $modelClass::query()
-            ->withCount('users')
-            ->orderBy('name')
-            ->get(['id', 'name', 'color', 'created_at'])
-            ->map(static function ($userGroup): array {
-                $createdAt = $userGroup->getAttribute('created_at');
+        $groups = $modelClass::query()
+            ->select(['id', 'name', 'color', 'created_at'])->withCount('users')->orderBy('name')->get();
+        $grants = app(GroupPermissionService::class)->namesByGroup($groups->modelKeys());
 
-                return [
-                    'id' => (string) $userGroup->getKey(),
-                    'name' => (string) $userGroup->getAttribute('name'),
-                    'color' => (string) ($userGroup->getAttribute('color') ?: '#6366F1'),
-                    'usersCount' => (int) ($userGroup->getAttribute('users_count') ?? 0),
-                    'createdAt' => $createdAt instanceof \DateTimeInterface ? $createdAt->format(DATE_ATOM) : null,
-                ];
-            })
+        return $groups->map(static function ($userGroup) use ($grants): array {
+            $createdAt = $userGroup->getAttribute('created_at');
+
+            return [
+                'id' => (string) $userGroup->getKey(),
+                'name' => (string) $userGroup->getAttribute('name'),
+                'color' => (string) ($userGroup->getAttribute('color') ?: '#6366F1'),
+                'usersCount' => (int) ($userGroup->getAttribute('users_count') ?? 0),
+                'permissions' => $grants[(string) $userGroup->getKey()] ?? [],
+                'createdAt' => $createdAt instanceof \DateTimeInterface ? $createdAt->format(DATE_ATOM) : null,
+            ];
+        })
             ->values()
             ->all();
     }

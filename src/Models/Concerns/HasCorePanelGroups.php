@@ -15,6 +15,6 @@ trait HasCorePanelGroups
         /** @var class-string<UserGroup> $model */
         $model = (string) config('core-panel.user_group_model', UserGroup::class);
 
-        return $this->belongsToMany($model, 'user_group_user')->withTimestamps()->orderBy('name');
+        return $this->belongsToMany($model, 'user_group_user', 'user_id', 'user_group_id')->withTimestamps()->orderBy('name');
     }
 }

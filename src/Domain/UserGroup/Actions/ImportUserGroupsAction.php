@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace CorePanel\Domain\UserGroup\Actions;
 
 use CorePanel\Domain\UserGroup\Services\UserGroupImportFileParser;
+use CorePanel\Support\UserGroups\GroupPermissionService;
 use CorePanel\Support\UserGroups\UserGroupModelManager;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Http\UploadedFile;
@@ -21,9 +23,18 @@ final readonly class ImportUserGroupsAction
     /**
      * @return array{created:int,updated:int}
      */
-    public function execute(UploadedFile $file): array
+    public function execute(UploadedFile $file, ?Authenticatable $actor = null): array
     {
         $rows = $this->parseRows($file);
+
+        return $this->userGroups->newModel()->getConnection()->transaction(fn (): array => $this->persistRows($rows, $actor));
+    }
+
+    /** @param list<array{id:?int,has_id:bool,name:string,color:string,created_at:?string,has_created_at:bool,updated_at:?string,has_updated_at:bool,deleted_at:?string,has_deleted_at:bool}> $rows
+     * @return array{created:int,updated:int}
+     */
+    private function persistRows(array $rows, ?Authenticatable $actor): array
+    {
         $created = 0;
         $updated = 0;
 
@@ -51,6 +62,9 @@ final readonly class ImportUserGroupsAction
             }
 
             if ($userGroup instanceof Model) {
+                if ($actor !== null) {
+                    app(GroupPermissionService::class)->authorizeProtectedGroups($actor, [$userGroup->getKey()]);
+                }
                 $this->persistUserGroup($userGroup, $payload);
                 $updated++;
 
