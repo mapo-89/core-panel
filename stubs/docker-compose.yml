@@ -52,6 +52,7 @@ services:
       dockerfile: Dockerfile
       target: app-dev
       args:
+        PHP_VERSION: ${DEV_PHP_VERSION:-8.5}
         APP_ENV: testing
     working_dir: /var/www/html
     env_file:

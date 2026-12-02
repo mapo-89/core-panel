@@ -1,4 +1,5 @@
 x-development-build-args: &development-build-args
+  PHP_VERSION: ${DEV_PHP_VERSION:-8.5}
   USER_ID: ${DEV_USER_ID:-1000}
   GROUP_ID: ${DEV_GROUP_ID:-1000}
 

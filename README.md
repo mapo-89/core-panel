@@ -35,7 +35,7 @@ The core package stays tenancy-neutral. Tenant-aware behavior lives in the tenan
 
 ## Stack
 
-- PHP 8.5
+- PHP 8.5; PHP 8.6 for production (Docker production defaults to PHP 8.6; development and test builds default to PHP 8.5 until the Pest 4 toolchain supports PHP 8.6)
 - Laravel 13
 - Inertia v3
 - Vue 3

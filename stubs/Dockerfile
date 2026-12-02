@@ -1,6 +1,8 @@
+ARG PHP_VERSION=8.6
+
 FROM node:26-bookworm AS node
 
-FROM serversideup/php:8.5-fpm-nginx AS php-extension-base
+FROM serversideup/php:${PHP_VERSION}-fpm-nginx AS php-extension-base
 
 ARG POSTGRES_CLIENT_MAJOR=18
 
@@ -67,12 +69,15 @@ RUN composer install \
     --no-progress \
     --no-scripts
 
-FROM php-build-base AS frontend-build
+FROM php-build-base AS frontend-dependencies
 
 COPY package.json package-lock.json ./
+COPY scripts/typescript-native/package.json scripts/typescript-native/cli.cjs ./scripts/typescript-native/
 
 RUN npm install --package-lock-only --ignore-scripts
 RUN npm ci
+
+FROM frontend-dependencies AS frontend-build
 
 COPY . .
 COPY --from=vendor-prod /var/www/html/vendor /var/www/html/vendor

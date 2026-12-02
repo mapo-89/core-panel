@@ -2050,7 +2050,8 @@ it('upgrades every exact 1.5.0 runtime scaffold without a manifest', function ()
     }
 
     expect(file_get_contents($basePath.'/Dockerfile'))
-        ->toContain('FROM serversideup/php:8.5-fpm-nginx AS php-extension-base')
+        ->toContain('ARG PHP_VERSION=8.6')
+        ->toContain('FROM serversideup/php:${PHP_VERSION}-fpm-nginx AS php-extension-base')
         ->toContain('FROM app-runtime-base AS app-prod')
         ->toContain('FROM app-runtime-base AS app-dev')
         ->not->toContain(' AS php-prod')
@@ -2088,43 +2089,8 @@ it('upgrades unified development scaffolds that predate host user mapping', func
         'docker-compose.dev.yml' => (string) file_get_contents(__DIR__.'/../../stubs/docker-compose.dev.yml'),
     ];
     $previousFiles = [
-        'Dockerfile' => str_replace(<<<'DOCKERFILE'
-ARG USER_ID=1000
-ARG GROUP_ID=1000
-
-RUN docker-php-serversideup-set-id www-data "${USER_ID}:${GROUP_ID}"
-DOCKERFILE.PHP_EOL.PHP_EOL, '', str_replace(
-            'FROM node:26-bookworm AS node',
-            'FROM node:24-bookworm AS node',
-            $currentFiles['Dockerfile'],
-        )),
-        'docker-compose.dev.yml' => str_replace(
-            [
-                '    user: root'.PHP_EOL,
-                '    pull_policy: never'.PHP_EOL,
-                'UPDATER_COMPOSE_FILES: docker-compose.yml,docker-compose.dev.yml',
-                'UPDATER_COMPOSE_WORKDIR: /workspace',
-            ],
-            [
-                '',
-                '',
-                'UPDATER_COMPOSE_FILES: ${SYSTEM_UPDATER_COMPOSE_FILES:-auto}',
-                'UPDATER_COMPOSE_WORKDIR: ${SYSTEM_UPDATER_COMPOSE_WORKDIR:-auto}',
-            ],
-            str_replace([
-                <<<'COMPOSE'
-x-development-build-args: &development-build-args
-  USER_ID: ${DEV_USER_ID:-1000}
-  GROUP_ID: ${DEV_GROUP_ID:-1000}
-COMPOSE.PHP_EOL.PHP_EOL,
-                <<<'COMPOSE'
-      args:
-        <<: *development-build-args
-        APP_ENV: testing
-COMPOSE.PHP_EOL,
-                '        <<: *development-build-args'.PHP_EOL,
-            ], '', $currentFiles['docker-compose.dev.yml']),
-        ),
+        'Dockerfile' => (string) file_get_contents(__DIR__.'/../Fixtures/scaffolds/before-user-mapping/Dockerfile'),
+        'docker-compose.dev.yml' => (string) file_get_contents(__DIR__.'/../Fixtures/scaffolds/before-user-mapping/docker-compose.dev.yml'),
     ];
 
     expect(hash('sha256', $previousFiles['Dockerfile']))
@@ -2163,19 +2129,7 @@ it('upgrades the development compose scaffold with container-safe updater paths'
     $basePath = makePublishBasePath('development-updater-container-paths');
     $relativePath = 'docker-compose.dev.yml';
     $currentContents = (string) file_get_contents(__DIR__.'/../../stubs/'.$relativePath);
-    $previousContents = str_replace(
-        [
-            'UPDATER_COMPOSE_FILES: docker-compose.yml,docker-compose.dev.yml',
-            'UPDATER_COMPOSE_WORKDIR: /workspace',
-            '- ./:/workspace:ro',
-        ],
-        [
-            'UPDATER_COMPOSE_FILES: ${SYSTEM_UPDATER_COMPOSE_FILES:-auto}',
-            'UPDATER_COMPOSE_WORKDIR: ${SYSTEM_UPDATER_COMPOSE_WORKDIR:-/workspace}',
-            '- ./:${SYSTEM_UPDATER_COMPOSE_WORKDIR:-/workspace}:ro',
-        ],
-        $currentContents,
-    );
+    $previousContents = (string) file_get_contents(__DIR__.'/../Fixtures/scaffolds/before-container-safe-updater/docker-compose.dev.yml');
 
     expect(hash('sha256', $previousContents))
         ->toBe('30fa0802a5decceb07129f307cbbdccaaa834bac35abba3ab80d0ed3228901e6');
