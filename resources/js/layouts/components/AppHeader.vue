@@ -9,6 +9,7 @@ import { trans } from 'laravel-vue-i18n'
 import type { MenuItem } from 'primevue/menuitem'
 import { computed, ref } from 'vue'
 
+import NotificationBell from './NotificationBell.vue'
 import AppIcon from '@core-panel/components/AppIcon.vue'
 import LocaleFlag from '@core-panel/components/Locale/LocaleFlag.vue'
 import UserAvatar from '@core-panel/components/ui/UserAvatar.vue'
@@ -302,13 +303,7 @@ function toggleUserMenu(event: Event): void {
                 >
                     <AppIcon :name="colorModeIcon" />
                 </button>
-                <button
-                    class="app-header__icon-button"
-                    type="button"
-                    aria-label="Notifications"
-                >
-                    <AppIcon name="bell" />
-                </button>
+                <NotificationBell v-if="user" :key="user.id ?? undefined" />
 
                 <button
                     v-if="user"

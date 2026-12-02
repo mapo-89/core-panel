@@ -16,7 +16,7 @@ final class NotificationSettings
     {
         return $this->settings->getGroup('notifications') + [
             'gotify_enabled' => false, 'gotify_url' => '', 'gotify_token' => '',
-            'mail_enabled' => false, 'mail_recipients' => [],
+            'in_app_enabled' => true, 'mail_enabled' => false, 'mail_recipients' => [],
         ];
     }
 
@@ -41,9 +41,9 @@ final class NotificationSettings
     public function save(array $values): void
     {
         $payload = [];
-        foreach (['gotify_enabled', 'gotify_url', 'mail_enabled', 'mail_recipients'] as $key) {
-            $payload[$key] = ['value' => $values[$key] ?? '', 'type' => match ($key) {
-                'gotify_enabled', 'mail_enabled' => 'boolean',
+        foreach (array_intersect(['in_app_enabled', 'gotify_enabled', 'gotify_url', 'mail_enabled', 'mail_recipients'], array_keys($values)) as $key) {
+            $payload[$key] = ['value' => $values[$key], 'type' => match ($key) {
+                'in_app_enabled', 'gotify_enabled', 'mail_enabled' => 'boolean',
                 'mail_recipients' => 'array',
                 default => 'string',
             }];

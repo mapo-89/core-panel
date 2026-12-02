@@ -20,6 +20,7 @@ final class UpdateNotificationSettingsRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'in_app_enabled' => ['sometimes', 'boolean'],
             'gotify_enabled' => ['required', 'boolean'],
             'gotify_url' => ['nullable', 'required_if:gotify_enabled,true', 'url:http,https', 'max:2048', 'not_regex:/[?#@]/'],
             'gotify_token' => ['nullable', 'string', 'max:4096'],

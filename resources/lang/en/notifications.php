@@ -3,17 +3,24 @@
 declare(strict_types=1);
 
 return [
-
     'clear_token' => 'Remove saved token',
     'deliveries' => 'Recent deliveries',
     'description' => 'Send operational notifications centrally through Gotify and email.',
+    'empty' => 'No notifications',
     'enable_first' => 'Configure and enable the channel first.',
     'enabled' => 'Enabled',
     'gotify' => 'Gotify',
     'gotify_description' => 'Push notifications to your Gotify server.',
+    'in_app' => 'In-app',
+    'login' => 'Logins',
+    'login_message' => 'A login to your account succeeded.',
+    'login_title' => 'New login',
     'mail' => 'Email',
     'mail_description' => 'Uses the mail server configured under Email, or the server environment.',
     'open' => 'Open in portal',
+    'operational' => 'Operational notifications',
+    'personal' => 'Personal notifications',
+    'read_all' => 'Mark all as read',
     'recipients' => 'Recipients',
     'recipients_help' => 'One email address per line.',
     'save' => 'Save',
@@ -29,6 +36,8 @@ return [
     'token' => 'Application token',
     'token_required' => 'Gotify requires an application token.',
     'token_saved' => 'Token saved – leave blank to keep it.',
+    'unavailable' => 'Notifications are currently unavailable.',
+    'unread' => 'Unread',
     'url' => 'Server URL',
     'worker_hint' => 'Delivery runs in the background and requires an active queue worker. Tests use the saved settings.',
 ];

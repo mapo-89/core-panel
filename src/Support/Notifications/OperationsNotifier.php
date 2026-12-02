@@ -6,12 +6,19 @@ namespace CorePanel\Support\Notifications;
 
 use CorePanel\Jobs\SendOperationalNotification;
 use CorePanel\Models\NotificationDelivery;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 final class OperationsNotifier
 {
     public function __construct(private NotificationSettings $settings) {}
+
+    /** Deliver a user-specific operational message without broadcasting private data. */
+    public function sendToUser(Authenticatable $user, string $title, string $message): void
+    {
+        app(PersonalNotifications::class)->send($user, 'operational', $title, $message);
+    }
 
     /** Returns the number of newly queued channel deliveries. Use a stable, unique incident key per occurrence. */
     public function send(string $incidentKey, string $title, string $message, string $level = 'error', ?string $url = null, ?string $channel = null): int

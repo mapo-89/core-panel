@@ -10,12 +10,14 @@ import type {
     UserSessionRecord,
 } from '@core-panel/types/core-panel'
 import ProfileConnectionsTab from './ProfileConnectionsTab.vue'
+import PersonalNotificationsTab from './PersonalNotificationsTab.vue'
 import ProfileInfoTab from './ProfileInfoTab.vue'
 import ProfilePasswordTab from './ProfilePasswordTab.vue'
 import ProfileSecurityTab from './ProfileSecurityTab.vue'
 import ProfileSessionsTab from './ProfileSessionsTab.vue'
 
 type ProfileWorkspaceTab =
+    | 'notifications'
     | 'connections'
     | 'general'
     | 'password'
@@ -46,6 +48,7 @@ watch(
 )
 
 const tabComponents = {
+    PersonalNotificationsTab: markRaw(PersonalNotificationsTab),
     ProfileConnectionsTab: markRaw(ProfileConnectionsTab),
     ProfileInfoTab: markRaw(ProfileInfoTab),
     ProfilePasswordTab: markRaw(ProfilePasswordTab),
@@ -60,6 +63,12 @@ const tabSchema = computed<TabsSchema>(() => ({
             icon: 'user',
             key: 'general',
             label: 'page-settings.tab_general',
+        },
+        {
+            component: 'PersonalNotificationsTab',
+            icon: 'bell',
+            key: 'notifications',
+            label: 'notifications.personal',
         },
         {
             component: 'ProfileConnectionsTab',

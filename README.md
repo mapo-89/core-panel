@@ -674,3 +674,18 @@ Settings → Email configures a custom SMTP host, port, STARTTLS (required), imp
 The runtime configuration applies to HTTP requests and queue jobs, including authentication emails and operational notifications. Cached mailers are discarded when entering and leaving a context, and the previous mail configuration is restored after successful or failed jobs. Long-running workers read the current server settings for each job. Applications that send mail directly from a custom console command can wrap that operation with `app(\CorePanel\Support\Mail\RuntimeMailSettings::class)->run(fn () => /* send mail */);`.
 
 A test email can be queued to an explicit recipient independently of the operational email channel. It uses the saved SMTP configuration; its delivery status appears in the Email tab. Queue jobs contain no SMTP credentials. Saving settings does not send mail automatically.
+
+### Personal notifications
+
+Users can configure login and operational notifications separately in their profile.
+The header bell lists the latest 30 personal notifications and supports marking
+individual entries or all entries as read. The global notification settings
+control availability of in-app and email delivery; Gotify remains a shared
+operational destination, not a personal inbox. Successful sign-ins are already
+connected to the personal notification service. Applications may send targeted
+operational notifications using
+`app(\CorePanel\Support\Notifications\OperationsNotifier::class)->sendToUser($user, $title, $message)`.
+Existing global operational notifications retain their configured destinations.
+Personal email is queued to the user's current email address; preferences and
+channel availability are checked again before sending. The inbox and preferences
+are stored on the active application database (including tenant databases).

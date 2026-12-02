@@ -28,6 +28,7 @@ watch(
 const testing = ref<string | null>(null)
 const recipients = ref((props.settings?.mail_recipients ?? []).join('\n'))
 const form = useForm({
+    in_app_enabled: props.settings?.in_app_enabled ?? true,
     gotify_enabled: props.settings?.gotify_enabled ?? false,
     gotify_url: props.settings?.gotify_url ?? '',
     gotify_token: '',
@@ -84,6 +85,10 @@ function test(channel: string): void {
                 </div>
             </div>
             <div class="cp-section__body">
+                <label class="flex items-center gap-3 pb-4">
+                    <ToggleSwitch v-model="form.in_app_enabled" />
+                    {{ $t('notifications.in_app') }}
+                </label>
                 <div class="grid gap-4 lg:grid-cols-2">
                     <section
                         v-for="channel in ['gotify', 'mail']"

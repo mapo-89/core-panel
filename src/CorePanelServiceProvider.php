@@ -88,6 +88,7 @@ use CorePanel\Support\Media\CorePanelMediaPathGenerator;
 use CorePanel\Support\Media\MediaService;
 use CorePanel\Support\Migrations\HostMigrationExecutor;
 use CorePanel\Support\Migrations\ManagedMigrationScaffoldMigrator;
+use CorePanel\Support\Notifications\PersonalNotifications;
 use CorePanel\Support\Permissions\CorePanelAccess;
 use CorePanel\Support\Permissions\CorePanelPermissions;
 use CorePanel\Support\Permissions\PermissionService;
@@ -119,6 +120,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Queue\Events\JobExceptionOccurred;
@@ -328,6 +330,13 @@ final class CorePanelServiceProvider extends PackageServiceProvider
 
         Event::listen(Login::class, function (Login $event): void {
             app(AuthenticationLogRecorder::class)->recordSuccessfulLogin($event);
+            if ($event->guard === config('auth.defaults.guard', 'web') && $event->user instanceof Model) {
+                try {
+                    app(PersonalNotifications::class)->send($event->user, 'login', __('core-panel::notifications.login_title'), __('core-panel::notifications.login_message'));
+                } catch (\Throwable $exception) {
+                    report($exception);
+                }
+            }
         });
 
         Event::listen(Failed::class, function (Failed $event): void {

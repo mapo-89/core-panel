@@ -9,6 +9,8 @@ use CorePanel\Support\Mail\MailServerSettings;
 use CorePanel\Support\Mail\RuntimeMailSettings;
 use CorePanel\Support\Notifications\NotificationSettings;
 use CorePanel\Support\Notifications\OperationalMailNotification;
+use CorePanel\Support\Notifications\PersonalNotifications;
+use CorePanel\Support\Users\UserModelManager;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -61,6 +63,17 @@ final class SendOperationalNotification implements ShouldBeEncrypted, ShouldBeUn
             return;
         }
         $payload = $delivery->payload;
+        $personalRecipient = null;
+        if (isset($payload['personalUserId'])) {
+            $user = app(UserModelManager::class)->query()->whereKey((string) $payload['personalUserId'])->first();
+            $preferences = app(PersonalNotifications::class);
+            if (! $user || ! $preferences->channels()['mail'] || ! ($preferences->preferences($user)[$payload['personalEvent']]['mail'] ?? false) || ! filter_var($user->getAttribute('email'), FILTER_VALIDATE_EMAIL)) {
+                $delivery->update(['status' => 'cancelled']);
+
+                return;
+            }
+            $personalRecipient = [$user->getAttribute('email')];
+        }
         $error = $delivery->channel === 'gotify' ? 'Gotify connection failed.' : 'Mail transport failed.';
         try {
             if ($delivery->channel === 'gotify') {
@@ -78,7 +91,7 @@ final class SendOperationalNotification implements ShouldBeEncrypted, ShouldBeUn
                     throw new RuntimeException($error);
                 }
             } else {
-                app(RuntimeMailSettings::class)->run(fn () => Notification::route('mail', $mailTest ? [$payload['mailServerTestRecipient']] : $values['mail_recipients'])->notifyNow(
+                app(RuntimeMailSettings::class)->run(fn () => Notification::route('mail', $personalRecipient ?? ($mailTest ? [$payload['mailServerTestRecipient']] : $values['mail_recipients']))->notifyNow(
                     (new OperationalMailNotification($payload))->locale($payload['locale']),
                 ));
             }

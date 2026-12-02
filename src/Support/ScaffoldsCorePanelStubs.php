@@ -146,6 +146,7 @@ final readonly class ScaffoldsCorePanelStubs
         'resources/js/components/AppIcon.vue',
         'routes/console.php',
         'routes/web/platform.php',
+        'routes/web/profile.php',
         'routes/web.php',
         'scripts/smoke.sh',
         'vite.config.ts',

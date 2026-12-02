@@ -4377,3 +4377,29 @@ it('keeps the existing PostgreSQL image on managed scaffold updates', function (
     expect(file_get_contents($basePath.'/docker-compose.yml'))->toContain('image: '.$image)
         ->and(file_get_contents($basePath.'/docker-compose.portainer.yml'))->toContain('image: '.$image);
 })->with(['postgres:18', 'postgres:17-bookworm']);
+
+it('publishes personal notification routes for existing applications without a scaffold baseline', function (bool $existing): void {
+    $basePath = makePublishBasePath('profile-notification-routes');
+    $relativePath = 'routes/web/profile.php';
+    $target = $basePath.'/'.$relativePath;
+    $source = (string) file_get_contents(__DIR__.'/../../'.$relativePath);
+    $previous = implode("\n", array_filter(explode("\n", $source), static fn (string $line): bool => ! str_contains($line, 'PersonalNotificationController')));
+
+    mkdir(dirname($target), 0777, true);
+    if ($existing) {
+        file_put_contents($target, $previous);
+    }
+
+    $this->artisan('core-panel:update', ['--base-path' => $basePath])->assertExitCode(0);
+
+    $manifest = json_decode((string) file_get_contents($basePath.'/storage/app/core-panel/scaffolds.json'), true, 512, JSON_THROW_ON_ERROR);
+    expect(file_get_contents($target))->toBe($source)
+        ->and($manifest['files'][$relativePath] ?? null)->toBeArray();
+    $backups = glob($basePath.'/.core-panel-backups/*/'.$relativePath);
+    if ($existing) {
+        expect($backups)->not->toBeEmpty()
+            ->and(file_get_contents($backups[0]))->toBe($previous);
+    } else {
+        expect($backups)->toBeEmpty();
+    }
+})->with([true, false]);

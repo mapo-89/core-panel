@@ -329,6 +329,7 @@ export type {
 } from '@core-panel/components/FormBuilder/types'
 
 export interface NotificationSettingsPayload {
+    in_app_enabled?: boolean
     gotify_enabled: boolean
     gotify_url: string
     has_gotify_token: boolean

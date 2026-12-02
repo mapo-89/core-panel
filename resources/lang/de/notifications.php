@@ -3,17 +3,24 @@
 declare(strict_types=1);
 
 return [
-
     'clear_token' => 'Gespeicherten Token entfernen',
     'deliveries' => 'Letzte Versandaufträge',
     'description' => 'Betriebsmeldungen zentral über Gotify und E-Mail versenden.',
+    'empty' => 'Keine Benachrichtigungen',
     'enable_first' => 'Den Kanal zuerst konfigurieren und aktivieren.',
     'enabled' => 'Aktiviert',
     'gotify' => 'Gotify',
     'gotify_description' => 'Push-Nachrichten an deinen Gotify-Server.',
+    'in_app' => 'Glocke',
+    'login' => 'Anmeldungen',
+    'login_message' => 'Eine Anmeldung an deinem Konto war erfolgreich.',
+    'login_title' => 'Neue Anmeldung',
     'mail' => 'E-Mail',
     'mail_description' => 'Versand über den unter E-Mail konfigurierten Mailserver oder die Serverumgebung.',
     'open' => 'Im Portal öffnen',
+    'operational' => 'Betriebsmeldungen',
+    'personal' => 'Persönliche Benachrichtigungen',
+    'read_all' => 'Alle als gelesen markieren',
     'recipients' => 'Empfänger',
     'recipients_help' => 'Eine E-Mail-Adresse pro Zeile.',
     'save' => 'Speichern',
@@ -29,6 +36,8 @@ return [
     'token' => 'Anwendungstoken',
     'token_required' => 'Für Gotify wird ein Anwendungstoken benötigt.',
     'token_saved' => 'Token gespeichert – leer lassen, um ihn beizubehalten.',
+    'unavailable' => 'Benachrichtigungen derzeit nicht verfügbar.',
+    'unread' => 'Ungelesen',
     'url' => 'Server-URL',
     'worker_hint' => 'Der Versand erfolgt im Hintergrund. Ein Queue-Worker muss aktiv sein. Testnachrichten verwenden die gespeicherten Einstellungen.',
 ];
