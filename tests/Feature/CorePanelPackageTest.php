@@ -891,7 +891,7 @@ it('adds laravel-vue-i18n to the scaffolded frontend dependencies', function ():
 
     expect($packageJson['dependencies'])->toHaveKey('laravel-vue-i18n')
         ->and($packageJson['dependencies'])->toHaveKey('@vueuse/core')
-        ->and($packageJson['dependencies'])->toHaveKey('@lucide/vue', '^1.72.0')
+        ->and($packageJson['dependencies'])->toHaveKey('@lucide/vue', '^1.76.0')
         ->and($packageJson['dependencies'])->not->toHaveKey('primeicons')
         ->and($useColorMode)->toContain("import { useMediaQuery, useStorage } from '@vueuse/core'")
         ->and($useSidebar)->toContain("import { useMediaQuery, useStorage } from '@vueuse/core'")
