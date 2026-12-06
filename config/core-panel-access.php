@@ -84,6 +84,7 @@ return [
         'core-panel.logs.index' => null,
         'core-panel.files.download' => 'files.view',
         'core-panel.files.store' => 'files.create',
+        'core-panel.forms.submissions.attachment' => 'forms.view',
         'core-panel.forms.submissions.export' => 'users.view',
         'core-panel.log-files.entries' => null,
         'core-panel.log-files.index' => null,

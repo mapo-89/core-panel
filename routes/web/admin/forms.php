@@ -18,3 +18,5 @@ Route::get('/forms/{form}/versions', [FormVersionController::class, 'index'])->n
 Route::post('/forms/{form}/publish', [FormSubmissionController::class, 'publish'])->name('forms.publish');
 Route::get('/forms/{form}/submissions', [FormSubmissionController::class, 'index'])->name('forms.submissions.index');
 Route::get('/forms/{form}/submissions/export', [FormSubmissionController::class, 'export'])->name('forms.submissions.export');
+
+Route::get('/forms/{form}/submissions/{submission}/attachments/{attachment}', [FormSubmissionController::class, 'attachment'])->name('forms.submissions.attachment');

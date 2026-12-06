@@ -34,11 +34,14 @@ final class PublicFormController extends Controller
     {
         $form = $this->forms->findPublicFormOrFail($slug);
 
-        $this->storeSubmission->execute(
-            $form,
-            (array) $request->input('data', $request->except(['_token'])),
-            $request
-        );
+        $payload = $request->except(['_token']);
+        $schema = (array) ($form->getAttribute('schema_json') ?? []);
+
+        if (is_array($payload['data'] ?? null) && ! in_array('data', array_column($schema, 'name'), true)) {
+            $payload = $payload['data'];
+        }
+
+        $this->storeSubmission->execute($form, $payload, $request);
 
         return back()->with('status', __('core-panel::forms.submitted'));
     }

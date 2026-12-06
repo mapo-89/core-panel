@@ -7,7 +7,11 @@ import { trans } from 'laravel-vue-i18n'
 import FormRenderer from '@core-panel/components/FormBuilder/FormRenderer.vue'
 import forms from '@/routes/core-panel/forms'
 import publicForms from '@/routes/core-panel/forms/public'
-import type { FormModel, FormRecord } from '@core-panel/types/core-panel'
+import type {
+    FormErrors,
+    FormModel,
+    FormRecord,
+} from '@core-panel/types/core-panel'
 
 const props = withDefaults(
     defineProps<{
@@ -20,19 +24,38 @@ const props = withDefaults(
 )
 
 const formState = ref<FormModel>({})
+const errors = ref<FormErrors>({})
+const processing = ref(false)
+const submitted = ref(false)
+const renderKey = ref(0)
 
 function submit(payload: FormModel): void {
     formState.value = payload
 
-    if (!props.public) {
+    if (!props.public || processing.value) {
         return
     }
+
+    processing.value = true
+    submitted.value = false
+    errors.value = {}
 
     router.post(
         publicForms.store.url(props.form.slug),
         payload as RequestPayload,
         {
             preserveScroll: true,
+            onError: (validationErrors) => {
+                errors.value = validationErrors
+            },
+            onSuccess: () => {
+                submitted.value = true
+                formState.value = {}
+                renderKey.value++
+            },
+            onFinish: () => {
+                processing.value = false
+            },
         },
     )
 }
@@ -70,8 +93,16 @@ function submit(payload: FormModel): void {
             </div>
 
             <div class="cp-card">
+                <Message v-if="submitted" severity="success">{{
+                    trans('forms.submitted')
+                }}</Message>
+                <Message v-if="Object.keys(errors).length" severity="error">{{
+                    trans('forms.validation_failed')
+                }}</Message>
                 <FormRenderer
-                    :errors="{}"
+                    :key="renderKey"
+                    :errors="errors"
+                    :processing="processing"
                     :model-value="formState"
                     :schema="props.form.schema"
                     :submit-label="trans('common.ui.submit')"

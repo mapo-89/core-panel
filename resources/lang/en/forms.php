@@ -50,6 +50,7 @@ return [
     'submissions_title' => ':name · Submissions',
     'title' => 'Forms',
     'updated' => 'Form updated.',
+    'validation_failed' => 'Please correct the highlighted fields and try again.',
     'version_number' => 'Version :version',
     'versions_title' => 'Form versions',
 ];

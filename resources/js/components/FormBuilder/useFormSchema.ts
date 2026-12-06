@@ -268,7 +268,11 @@ export function resolveFieldError(
     errors: FormErrors,
     fieldPath: string,
 ): string | undefined {
-    const error = errors[fieldPath]
+    const error =
+        errors[fieldPath] ??
+        Object.entries(errors).find(([path]) =>
+            path.startsWith(`${fieldPath}.`),
+        )?.[1]
 
     if (Array.isArray(error)) {
         return error[0]

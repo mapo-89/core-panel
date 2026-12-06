@@ -9,6 +9,7 @@ use CorePanel\Domain\Form\Actions\PublishFormAction;
 use CorePanel\Domain\Form\DTOs\FormData;
 use CorePanel\Domain\Form\DTOs\FormSubmissionData;
 use CorePanel\Support\Forms\FormModelManager;
+use CorePanel\Support\Forms\FormSubmissionAttachments;
 use CorePanel\Support\Query\AllowedQuery;
 use CorePanel\Support\Query\QueryBuilderAdapter;
 use CorePanel\Support\TableBuilder;
@@ -27,6 +28,7 @@ final class FormSubmissionController extends Controller
         private readonly FormModelManager $forms,
         private readonly PublishFormAction $publishForm,
         private readonly QueryBuilderAdapter $queries,
+        private readonly FormSubmissionAttachments $attachments,
     ) {}
 
     public function index(Request $request, string $form): Response
@@ -37,17 +39,25 @@ final class FormSubmissionController extends Controller
         $submissions = $this->queries
             ->allowed(AllowedQuery::make()
                 ->filters(['locale', 'submitted_by'])
-                ->sorts(['created_at', 'locale'])
-                ->defaultSort('-created_at'))
-            ->for($this->forms->submissionsQuery($record), $request)
-            ->get();
+                ->sorts(['created_at', 'locale', 'id'])
+                ->defaultSort(['-created_at', '-id'])
+                ->perPage(10, 100))
+            ->paginate($this->forms->submissionsQuery($record)->reorder(), $request);
 
         return Inertia::render('Forms/Submissions', [
             'form' => FormData::fromModel($record)->toArray(),
-            'submissions' => $submissions
-                ->map(static fn ($submission): array => FormSubmissionData::fromModel($submission)->toArray())
+            'submissions' => collect($submissions->items())
+                ->map(fn ($submission): array => [
+                    ...FormSubmissionData::fromModel($submission)->toArray(),
+                    'attachments' => $this->attachments->list($submission),
+                ])
                 ->values()
                 ->all(),
+            'pagination' => [
+                'currentPage' => $submissions->currentPage(),
+                'perPage' => $submissions->perPage(),
+                'total' => $submissions->total(),
+            ],
             'table' => (new TableBuilder)
                 ->column('id', __('core-panel::forms.columns.id'))
                 ->column('locale', __('core-panel::forms.columns.locale'))
@@ -61,25 +71,34 @@ final class FormSubmissionController extends Controller
         $record = $this->forms->findFormOrFail($form);
         Gate::authorize('view', $record);
 
-        $export = $this->exportSubmissions->execute($record);
-
-        return response()->streamDownload(function () use ($export): void {
+        return response()->streamDownload(function () use ($record): void {
+            $export = $this->exportSubmissions->stream($record);
             $handle = fopen('php://output', 'wb');
 
             if (! is_resource($handle)) {
                 return;
             }
 
-            fputcsv($handle, $export['headers']);
+            fputcsv($handle, $export['headers'], escape: '');
 
             foreach ($export['rows'] as $row) {
-                fputcsv($handle, $row);
+                fputcsv($handle, $row, escape: '');
             }
 
             fclose($handle);
         }, $record->getAttribute('slug').'-submissions.csv', [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
+    }
+
+    public function attachment(string $form, string $submission, string $attachment): StreamedResponse
+    {
+        $record = $this->forms->findFormOrFail($form);
+        Gate::authorize('view', $record);
+
+        $submissionRecord = $this->forms->submissionsQuery($record)->findOrFail($submission);
+
+        return $this->attachments->download($submissionRecord, $attachment);
     }
 
     public function publish(string $form): RedirectResponse

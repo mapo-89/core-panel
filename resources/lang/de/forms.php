@@ -50,6 +50,7 @@ return [
     'submissions_title' => ':name · Einreichungen',
     'title' => 'Formulare',
     'updated' => 'Formular aktualisiert.',
+    'validation_failed' => 'Bitte korrigiere die markierten Felder und versuche es erneut.',
     'version_number' => 'Version :version',
     'versions_title' => 'Formular-Versionen',
 ];

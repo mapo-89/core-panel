@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CorePanel\Support\FormBuilder;
 
 use Illuminate\Support\Arr;
+use Illuminate\Validation\Rule;
 
 final class FormSubmissionValidator
 {
@@ -44,14 +45,31 @@ final class FormSubmissionValidator
             $key = $prefix === null ? $name : $prefix.'.'.$name;
             $type = (string) ($field['type'] ?? 'text');
 
-            $fieldRules = array_values(array_unique(array_filter([
-                ...$this->baseRulesForType($type, $field),
-                ...(array_values(array_map('strval', Arr::wrap($field['rules'] ?? [])))),
-                (($field['required'] ?? false) === true) ? 'required' : null,
-            ])));
+            $customRules = array_values(array_map('strval', Arr::wrap($field['rules'] ?? [])));
+            $required = ($field['required'] ?? false) === true || in_array('required', $customRules, true);
+            $presence = $required ? 'required' : 'nullable';
+            $multipleFiles = $type === 'file' && (bool) data_get($field, 'meta.multiple', false);
 
-            if ($fieldRules !== []) {
-                $rules[$key] = $fieldRules;
+            if ($multipleFiles) {
+                $containerRules = array_values(array_filter($customRules, $this->isContainerRule(...)));
+                $rules[$key] = array_values(array_unique(['array', 'list', $presence, ...$containerRules]));
+                $rules[$key.'.*'] = array_values(array_unique([
+                    'required',
+                    'file',
+                    'max:'.(int) config('core-panel.files.max_upload_size', 10240),
+                    ...array_diff($customRules, $containerRules, ['file']),
+                ]));
+            } else {
+                $rules[$key] = array_values(array_unique([
+                    ...$this->baseRulesForType($type, $field),
+                    ...$customRules,
+                    $presence,
+                ]));
+            }
+
+            if ($type === 'multi-select') {
+                $options = $this->optionValues($field);
+                $rules[$key.'.*'] = $options !== [] ? ['required', (string) Rule::in($options)] : ['required', 'string'];
             }
 
             $nestedSchema = $field['schema'] ?? null;
@@ -72,11 +90,25 @@ final class FormSubmissionValidator
                     'array',
                 ]));
 
+                $rules[$key.'.*'] = ['array'];
                 $rules = [...$rules, ...$this->rulesForFields($nestedSchema, $key.'.*')];
             }
         }
 
         return $rules;
+    }
+
+    private function isContainerRule(string $rule): bool
+    {
+        $name = strtolower(explode(':', $rule, 2)[0]);
+
+        foreach (['required', 'present', 'missing', 'prohibited', 'exclude'] as $prefix) {
+            if ($name === $prefix || str_starts_with($name, $prefix.'_')) {
+                return true;
+            }
+        }
+
+        return in_array($name, ['array', 'list', 'nullable', 'sometimes', 'filled', 'prohibits', 'bail'], true);
     }
 
     /**
@@ -127,17 +159,14 @@ final class FormSubmissionValidator
             'checkbox' => ['boolean'],
             'date', 'datetime' => ['date'],
             'email' => ['email'],
-            'file' => ['file'],
+            'file' => ['file', 'max:'.(int) config('core-panel.files.max_upload_size', 10240)],
             'group' => ['array'],
-            'multi-select' => array_filter([
-                'array',
-                $options !== [] ? 'array' : null,
-            ]),
+            'multi-select' => ['array', 'list'],
             'number' => ['numeric'],
-            'radio', 'select' => $options !== [] ? ['in:'.implode(',', $options)] : [],
-            'repeater' => ['array'],
+            'radio', 'select' => $options !== [] ? [(string) Rule::in($options)] : ['string'],
+            'repeater' => ['array', 'list'],
             'text', 'textarea', 'password', 'hidden' => ['string'],
-            default => [],
+            default => ['string'],
         };
     }
 

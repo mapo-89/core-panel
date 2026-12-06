@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3'
+import { Head, Link, router } from '@inertiajs/vue3'
+import { ref } from 'vue'
 import { trans } from 'laravel-vue-i18n'
 
 import forms from '@/routes/core-panel/forms'
@@ -9,9 +10,14 @@ import type {
     FormSubmissionRecord,
 } from '@core-panel/types/core-panel'
 
-defineProps<{
+const props = defineProps<{
     form: FormRecord
-    submissions: FormSubmissionRecord[]
+    submissions: Array<
+        FormSubmissionRecord & {
+            attachments: Array<{ id: string; name: string }>
+        }
+    >
+    pagination: { currentPage: number; perPage: number; total: number }
     table: {
         columns: Array<{
             key: string
@@ -20,6 +26,26 @@ defineProps<{
         }>
     }
 }>()
+
+const loading = ref(false)
+
+function loadPage(page: number, perPage: number): void {
+    loading.value = true
+    router.get(
+        forms.submissions.index.url(props.form.id, {
+            mergeQuery: { page: page + 1, per_page: perPage },
+        }),
+        {},
+        {
+            only: ['submissions', 'pagination'],
+            preserveState: true,
+            preserveScroll: true,
+            onFinish: () => {
+                loading.value = false
+            },
+        },
+    )
+}
 </script>
 
 <template>
@@ -63,8 +89,14 @@ defineProps<{
                 <DataTable
                     :value="submissions"
                     data-key="id"
+                    lazy
                     paginator
-                    :rows="10"
+                    :first="(pagination.currentPage - 1) * pagination.perPage"
+                    :rows="pagination.perPage"
+                    :total-records="pagination.total"
+                    :loading="loading"
+                    :rows-per-page-options="[10, 25, 50, 100]"
+                    @page="loadPage($event.page, $event.rows)"
                 >
                     <Column field="id" :header="trans('forms.columns.id')" />
                     <Column
@@ -79,8 +111,25 @@ defineProps<{
                         <template #body="{ data }">
                             <pre
                                 class="overflow-x-auto whitespace-pre-wrap text-xs text-[var(--cp-text-muted)]"
-                                >{{ JSON.stringify(data.data, null, 2) }}</pre
+                                >{{ JSON.stringify(data.data, null, 2) }}</pre>
+                            <div
+                                v-if="data.attachments?.length"
+                                class="grid gap-1"
                             >
+                                <a
+                                    v-for="attachment in data.attachments"
+                                    :key="attachment.id"
+                                    :href="
+                                        forms.submissions.attachment.url({
+                                            form: form.id,
+                                            submission: data.id,
+                                            attachment: attachment.id,
+                                        })
+                                    "
+                                    class="underline"
+                                    >{{ attachment.name }}</a
+                                >
+                            </div>
                         </template>
                     </Column>
                 </DataTable>

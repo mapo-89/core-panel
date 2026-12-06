@@ -45,6 +45,7 @@ const props = withDefaults(
         locale?: string
         modelValue: FormModel
         permission?: string | null
+        processing?: boolean
         schema: FormSchema
         submitLabel?: string
         wrapInForm?: boolean
@@ -56,6 +57,7 @@ const props = withDefaults(
         locale: undefined,
         submitLabel: undefined,
         permission: null,
+        processing: false,
         wrapInForm: true,
     },
 )
@@ -105,6 +107,10 @@ function updateFieldValue(name: string, value: unknown): void {
 }
 
 function submit(): void {
+    if (props.processing) {
+        return
+    }
+
     emit('submit', props.modelValue)
 
     if (!props.action) {
@@ -157,7 +163,7 @@ defineExpose({
             v-if="(action || submitLabel) && !isReadOnly"
             class="flex justify-end"
         >
-            <Button type="submit">
+            <Button type="submit" :loading="processing" :disabled="processing">
                 <AppIcon name="save" />
                 <span>{{ submitLabel ?? trans('common.ui.submit') }}</span>
             </Button>

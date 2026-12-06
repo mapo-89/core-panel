@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CorePanel\Http\Controllers\Forms;
 
 use CorePanel\Domain\Form\Actions\CreateFormAction;
+use CorePanel\Domain\Form\Actions\DeleteFormAction;
 use CorePanel\Domain\Form\Actions\UpdateFormAction;
 use CorePanel\Domain\Form\DTOs\FormData;
 use CorePanel\Models\Form as FormModel;
@@ -102,12 +103,12 @@ final class FormController extends Controller
         ]);
     }
 
-    public function destroy(string $form): RedirectResponse
+    public function destroy(string $form, DeleteFormAction $deleteForm): RedirectResponse
     {
         $record = $this->forms->findFormOrFail($form);
         Gate::authorize('delete', $record);
 
-        $record->delete();
+        $deleteForm->execute($record);
 
         $this->activityLog
             ->withCauser(auth()->user())
