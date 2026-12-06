@@ -49,11 +49,7 @@ final class UserAvatarController extends Controller
             ],
         ]);
 
-        if (method_exists($target, 'clearMediaCollection')) {
-            $target->clearMediaCollection('avatars');
-        }
-
-        $media = $this->media->upload($target, $validated['avatar'], 'avatars');
+        $media = $this->media->replaceCollectionFile($target, $validated['avatar'], 'avatars');
 
         $this->activityLog
             ->withCauser($request->user())

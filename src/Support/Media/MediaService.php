@@ -27,6 +27,16 @@ final readonly class MediaService
         return $media;
     }
 
+    public function replaceCollectionFile(Model $model, UploadedFile $file, string $collection): Media
+    {
+        $mediaModel = $this->mediaModel($model);
+        $media = $this->upload($mediaModel, $file, $collection);
+
+        $mediaModel->clearMediaCollectionExcept($collection, [$media]);
+
+        return $media;
+    }
+
     public function uploadFromUrl(Model $model, string $url, string $collection, ?string $fileName = null): Media
     {
         return $this->uploadFromUrlWithProperties($model, $url, $collection, $fileName);

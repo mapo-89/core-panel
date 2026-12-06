@@ -26,16 +26,31 @@ final readonly class ReplaceApiTokenAction
             throw new RuntimeException('API token not found.');
         }
 
-        /** @var list<string> $abilities */
-        $abilities = array_values(array_map(
-            static fn (mixed $value): string => (string) $value,
-            (array) ($token->getAttribute('scopes') ?? [])
-        ));
+        return $token->getConnection()->transaction(function () use ($user, $token): array {
+            $token = $token->newQuery()
+                ->whereKey($token->getKey())
+                ->where('revoked', false)
+                ->lockForUpdate()
+                ->first();
 
-        $name = (string) $token->getAttribute('name');
+            if (! $token instanceof ApiToken) {
+                throw new RuntimeException('API token not found.');
+            }
 
-        $this->deleteApiToken->execute($user, $tokenId);
+            /** @var list<string> $abilities */
+            $abilities = array_values(array_map(
+                static fn (mixed $value): string => (string) $value,
+                (array) ($token->getAttribute('scopes') ?? [])
+            ));
 
-        return $this->createApiToken->execute($user, $name, $abilities);
+            $name = (string) $token->getAttribute('name');
+            $replacement = $this->createApiToken->execute($user, $name, $abilities);
+
+            if (! $token->revoke()) {
+                throw new RuntimeException('Unable to revoke the original API token.');
+            }
+
+            return $replacement;
+        });
     }
 }

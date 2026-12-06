@@ -37,7 +37,7 @@ final readonly class UpdateUserAction
      */
     public function execute(Model $user, array $attributes, ?Authenticatable $actor = null): Model
     {
-        return DB::transaction(function () use ($user, $attributes, $actor): Model {
+        DB::transaction(function () use ($user, $attributes, $actor): void {
             $payload = [
                 'first_name' => $attributes['first_name'],
                 'last_name' => $attributes['last_name'],
@@ -60,33 +60,29 @@ final readonly class UpdateUserAction
 
             $user->save();
 
-            if (
+            if (! $user instanceof Authenticatable) {
+                throw new \LogicException('Configured user model must implement the authentication contract.');
+            }
+
+            if (array_key_exists('role_names', $attributes)) {
+                $this->assignRoles->execute($user, $attributes['role_names']);
+            }
+
+            if (array_key_exists('user_group_ids', $attributes)) {
+                $this->assignUserGroups->execute($user, $attributes['user_group_ids'], $actor);
+            }
+
+            if ($this->users->supportsMedia() && ($attributes['avatar'] ?? null) instanceof UploadedFile) {
+                $this->media->replaceCollectionFile($user, $attributes['avatar'], 'avatars');
+            } elseif (
                 $this->users->supportsMedia() &&
                 method_exists($user, 'clearMediaCollection') &&
                 ($attributes['remove_avatar'] ?? false) === true
             ) {
                 $user->clearMediaCollection('avatars');
             }
-
-            if ($this->users->supportsMedia() && ($attributes['avatar'] ?? null) instanceof UploadedFile) {
-                if (method_exists($user, 'clearMediaCollection')) {
-                    $user->clearMediaCollection('avatars');
-                }
-
-                $this->media->upload($user, $attributes['avatar'], 'avatars');
-            }
-
-            if (! $user instanceof Authenticatable) {
-                throw new \LogicException('Configured user model must implement the authentication contract.');
-            }
-
-            $this->assignRoles->execute($user, $attributes['role_names'] ?? []);
-
-            if (array_key_exists('user_group_ids', $attributes)) {
-                $this->assignUserGroups->execute($user, $attributes['user_group_ids'], $actor);
-            }
-
-            return $user->refresh()->load($this->users->relations());
         });
+
+        return $user->refresh()->load($this->users->relations());
     }
 }

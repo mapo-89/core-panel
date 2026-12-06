@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use CorePanel\Domain\Permission\Policies\RolePolicy;
+use CorePanel\Domain\User\Actions\UpdateUserAction;
 use CorePanel\Domain\User\Policies\UserPolicy;
 use CorePanel\Http\Middleware\CheckPermission;
 use CorePanel\Http\Middleware\EnsureCorePanelEmailIsVerified;
@@ -258,4 +259,23 @@ it('forbids importing user groups without the dedicated import permission', func
             'file' => $file,
         ])
         ->assertForbidden();
+});
+
+it('preserves assigned roles when editing user details without changing roles', function (): void {
+    $target = FakeUser::query()->create([
+        'email' => 'role-preservation@example.test',
+        'first_name' => 'Before',
+        'last_name' => 'Update',
+        'password' => Hash::make('secret-password'),
+    ]);
+    $target->assignRole(Role::findOrCreate('member', 'web'));
+
+    app(UpdateUserAction::class)->execute($target, [
+        'email' => $target->email,
+        'first_name' => 'After',
+        'last_name' => 'Update',
+    ]);
+
+    expect($target->fresh()->first_name)->toBe('After')
+        ->and($target->fresh()->hasRole('member'))->toBeTrue();
 });

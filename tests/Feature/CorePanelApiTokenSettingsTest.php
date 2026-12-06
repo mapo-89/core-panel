@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use CorePanel\Domain\ApiToken\Actions\ReplaceApiTokenAction;
 use CorePanel\Domain\User\Policies\UserPolicy;
 use CorePanel\Models\ApiToken;
 use CorePanel\Tests\FakeUser;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Laravel\Passport\PersonalAccessTokenFactory;
 
 beforeEach(function (): void {
     if (! corePanelTestbenchDatabaseAvailable()) {
@@ -118,4 +120,23 @@ it('accepts passport bearer tokens on the versioned api me endpoint', function (
     $token?->refresh();
 
     expect($token?->last_used_at)->not->toBeNull();
+});
+
+it('retains the original api token when replacement issuance fails', function (): void {
+    $user = FakeUser::query()->create([
+        'email' => 'token-issuance-failed@example.test',
+        'first_name' => 'Token',
+        'last_name' => 'Owner',
+        'password' => Hash::make('secret-password'),
+    ]);
+    $original = $user->createToken('CLI Access', ['read'])->getToken();
+
+    $this->mock(PersonalAccessTokenFactory::class, function ($mock): void {
+        $mock->shouldReceive('make')->once()->andThrow(new RuntimeException('Token issuance unavailable.'));
+    });
+
+    expect(fn () => app(ReplaceApiTokenAction::class)
+        ->execute($user, (string) $original->getKey()))->toThrow(RuntimeException::class, 'Token issuance unavailable.');
+
+    expect($original->refresh()->revoked)->toBeFalse();
 });

@@ -58,7 +58,7 @@ final class UpdateUserRequest extends FormRequest
             $allowedRoleNames = app(PermissionService::class)->assignableRoleNamesFor($this->user());
 
             if ($allowedRoleNames === []) {
-                $rules['role_names'] = ['prohibited'];
+                $rules['role_names'] = ['missing'];
             } else {
                 $rules['role_names'] = ['required', 'array', 'min:1', 'max:1'];
                 $rules['role_names.*'] = ['string', 'max:255', Rule::in($allowedRoleNames)];

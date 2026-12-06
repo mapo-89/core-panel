@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use CorePanel\Domain\User\Actions\UpdateUserAction;
+use CorePanel\Support\Media\MediaService;
 use CorePanel\Support\Presence\PresenceManager;
 use CorePanel\Support\Users\UserModelManager;
 use Illuminate\Auth\Passwords\CanResetPassword;
@@ -9,6 +11,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Passport\HasApiTokens;
@@ -32,6 +35,8 @@ final class MediaAvatarFakeUser extends Authenticatable implements HasMedia
     use Notifiable;
 
     public ?Media $testAvatarMedia = null;
+
+    public bool $failAvatarUpload = false;
 
     /**
      * @var array<string, Media>
@@ -137,6 +142,10 @@ final class MediaAvatarFakeUser extends Authenticatable implements HasMedia
 
             public function toMediaCollection(string $collectionName = 'default', string $diskName = ''): Media
             {
+                if ($this->model->failAvatarUpload) {
+                    throw new RuntimeException('Avatar storage unavailable.');
+                }
+
                 $originalName = $this->fakeFileName ?? basename($this->sourcePath);
 
                 $media = new UserAvatarControllerTestMedia;
@@ -151,6 +160,11 @@ final class MediaAvatarFakeUser extends Authenticatable implements HasMedia
                 return $media;
             }
         };
+    }
+
+    public function clearMediaCollectionExcept(string $collectionName = 'default', array|Collection|Media $excludedMedia = []): HasMedia
+    {
+        return $this;
     }
 
     public function clearMediaCollection(string $collectionName = 'default'): HasMedia
@@ -220,4 +234,40 @@ it('returns the resolved avatar url after a successful json avatar upload', func
     expect($expectedAvatarUrl)
         ->toStartWith('https://app.example.test/storage/avatars/')
         ->not->toBe('');
+});
+
+it('keeps the previous avatar when storing a replacement fails', function (): void {
+    $target = MediaAvatarFakeUser::query()->create([
+        'email' => 'avatar-replacement@example.test',
+        'first_name' => 'Avatar',
+        'last_name' => 'Owner',
+        'password' => Hash::make('secret-password'),
+    ]);
+    $media = app(MediaService::class);
+    $original = $media->replaceCollectionFile($target, UploadedFile::fake()->image('original.png'), 'avatars');
+    $target->failAvatarUpload = true;
+
+    expect(fn () => $media->replaceCollectionFile($target, UploadedFile::fake()->image('replacement.png'), 'avatars'))
+        ->toThrow(RuntimeException::class, 'Avatar storage unavailable.');
+
+    expect($target->getFirstMedia('avatars'))->toBe($original);
+});
+
+it('rolls back user detail changes if an avatar replacement cannot be stored', function (): void {
+    $target = MediaAvatarFakeUser::query()->create([
+        'email' => 'avatar-update-rollback@example.test',
+        'first_name' => 'Before',
+        'last_name' => 'Owner',
+        'password' => Hash::make('secret-password'),
+    ]);
+    $original = app(MediaService::class)->replaceCollectionFile($target, UploadedFile::fake()->image('original.png'), 'avatars');
+    $target->failAvatarUpload = true;
+
+    expect(fn () => app(UpdateUserAction::class)->execute($target, [
+        'first_name' => 'After', 'last_name' => 'Owner', 'email' => 'avatar-update-rollback@example.test',
+        'avatar' => UploadedFile::fake()->image('replacement.png'),
+    ]))->toThrow(RuntimeException::class, 'Avatar storage unavailable.');
+
+    expect($target->fresh()->first_name)->toBe('Before')
+        ->and($target->getFirstMedia('avatars'))->toBe($original);
 });
