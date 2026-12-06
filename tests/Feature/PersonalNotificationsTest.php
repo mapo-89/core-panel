@@ -108,3 +108,11 @@ it('preserves personal notifications on soft deletion and removes them on final 
     expect(PersonalNotification::count())->toBe(0)
         ->and($service->preferences($user)['login']['in_app'])->toBeFalse();
 });
+
+it('formats notification dates in the configured CorePanel timezone', function (): void {
+    $component = file_get_contents(__DIR__.'/../../resources/js/layouts/components/NotificationBell.vue');
+
+    expect($component)->toContain("import { useDateTime } from '@core-panel/composables/useDateTime'")
+        ->and($component)->toContain('formatDateTime(item.created_at)')
+        ->and($component)->not->toContain('new Date(item.created_at).toLocaleString()');
+});

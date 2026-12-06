@@ -3,6 +3,7 @@ import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { router } from '@inertiajs/vue3'
 import Popover from 'primevue/popover'
 import AppIcon from '@core-panel/components/AppIcon.vue'
+import { useDateTime } from '@core-panel/composables/useDateTime'
 import notifications from '@/routes/profile/notifications'
 
 type Item = {
@@ -11,6 +12,7 @@ type Item = {
     read_at: string | null
     created_at: string
 }
+const { formatDateTime } = useDateTime()
 const items = ref<Item[]>([])
 const unread = ref(0)
 const enabled = ref(false)
@@ -114,9 +116,11 @@ onBeforeUnmount(() => {
                         <p class="mt-1 text-sm font-normal">
                             {{ item.payload.message }}
                         </p>
-                        <time class="text-xs font-normal">{{
-                            new Date(item.created_at).toLocaleString()
-                        }}</time>
+                        <time
+                            :datetime="item.created_at"
+                            class="text-xs font-normal"
+                            >{{ formatDateTime(item.created_at) }}</time
+                        >
                     </button>
                 </div>
             </div>
