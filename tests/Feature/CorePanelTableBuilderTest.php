@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use CorePanel\Support\Query\Filters\GlobalSearchFilter;
 use CorePanel\Support\Query\QueryBuilderAdapter;
 use CorePanel\Support\TableBuilder\Actions\BulkDeleteAction;
 use CorePanel\Support\TableBuilder\Actions\DeleteAction;
@@ -14,6 +15,7 @@ use CorePanel\Support\TableBuilder\Filters\DateRangeFilter;
 use CorePanel\Support\TableBuilder\Filters\SelectFilter;
 use CorePanel\Support\TableBuilder\Filters\TextFilter;
 use CorePanel\Support\TableBuilder\Table;
+use CorePanel\Tests\FakeUser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
@@ -155,4 +157,19 @@ it('returns row and bulk action metadata', function (): void {
     expect($result['actions'])->toHaveCount(2)
         ->and($result['bulkActions'])->toHaveCount(1)
         ->and($result['bulkActions'][0]['type'])->toBe('bulk-delete');
+});
+
+it('caps requested page size while preserving a host configured larger default', function (): void {
+    $request = Request::create('/users', 'GET', ['per_page' => 500]);
+
+    expect(tableBuilder()->request($request)->result()->toArray()['pagination']['perPage'])->toBe(100)
+        ->and(tableBuilder()->perPage(150)->request($request)->result()->toArray()['pagination']['perPage'])->toBe(150);
+});
+
+it('uses case insensitive search operators for postgres builders', function (): void {
+    $user = new FakeUser;
+    $user->setConnection('pgsql');
+    $global = new GlobalSearchFilter(['first_name']);
+    expect($global->apply($user->newQuery(), 'Anna')->toSql())->toContain('ilike')
+        ->and(TextFilter::make('first_name')->applyToBuilder($user->newQuery(), 'Anna')->toSql())->toContain('ilike');
 });

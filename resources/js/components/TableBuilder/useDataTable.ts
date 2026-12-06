@@ -320,6 +320,7 @@ export function useDataTable(
                     FormDataConvertible
                 >,
                 page: 1,
+                per_page: perPage.value,
                 search: nextState.search || undefined,
                 sort: nextState.sort || undefined,
             },
@@ -360,9 +361,10 @@ export function useDataTable(
     }
 
     function setPage(event: { page: number; rows: number }): void {
+        perPage.value = event.rows
+
         if (isLocal.value) {
             currentPage.value = event.page + 1
-            perPage.value = event.rows
 
             return
         }

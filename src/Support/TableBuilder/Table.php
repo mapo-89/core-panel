@@ -145,7 +145,7 @@ final class Table
 
         $request = $this->request ?? request();
         $page = max(1, (int) $request->integer('page', 1));
-        $perPage = max(1, (int) $request->integer('per_page', $this->perPage));
+        $perPage = min(max(1, (int) $request->integer('per_page', $this->perPage)), max(100, $this->perPage));
         $search = trim((string) $request->query('search', ''));
         $visibleColumns = $this->visibleColumns($request);
         $filterState = $this->normalizeFilters($request);
@@ -211,7 +211,7 @@ final class Table
 
         return $builder->where(function (Builder $query) use ($search, $searchableColumns): void {
             foreach ($searchableColumns as $column) {
-                $query->orWhere($column->key(), 'like', '%'.$search.'%');
+                $query->orWhereLike($column->key(), '%'.$search.'%');
             }
         });
     }

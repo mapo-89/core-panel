@@ -32,7 +32,7 @@ final class GlobalSearchFilter
 
         return $query->where(function (Builder $builder) use ($needle): void {
             foreach ($this->columns as $column) {
-                $builder->orWhere($column, 'like', '%'.$needle.'%');
+                $builder->orWhereLike($column, '%'.$needle.'%');
             }
         });
     }

@@ -20,7 +20,7 @@ final class TextFilter extends Filter
             return $builder;
         }
 
-        return $builder->where($this->key(), 'like', '%'.trim((string) $value).'%');
+        return $builder->whereLike($this->key(), '%'.trim((string) $value).'%');
     }
 
     /** @param Collection<array-key, mixed> $items @return Collection<array-key, mixed> */

@@ -75,3 +75,29 @@ test('accepts server search changes when there is no newer input', async () => {
     assert.equal(s.table.search.value, 'restored')
     s.dispose()
 })
+
+
+test('retains the selected page size when search, sort or filters change', async () => {
+    const s = setup()
+    s.schema.value.pagination = { ...s.schema.value.pagination, perPage: 25 }
+    await vue.nextTick()
+    s.table.setSearch('Anna')
+    s.flush()
+    assert.equal(s.requests.at(-1).data.per_page, 25)
+    s.table.setSort('name', 1)
+    assert.equal(s.requests.at(-1).data.per_page, 25)
+    s.table.setFilter('name', 'Anna')
+    assert.equal(s.requests.at(-1).data.per_page, 25)
+    s.dispose()
+})
+
+
+test('preserves a newly selected page size before the response arrives', () => {
+    const s = setup()
+    s.table.setPage({ page: 0, rows: 25 })
+    s.table.setSearch('Anna')
+    s.flush()
+    assert.equal(s.requests[0].data.per_page, 25)
+    assert.equal(s.requests.at(-1).data.per_page, 25)
+    s.dispose()
+})
