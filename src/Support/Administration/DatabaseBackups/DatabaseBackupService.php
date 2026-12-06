@@ -42,7 +42,7 @@ class DatabaseBackupService
                 size: $file->getSize(),
                 createdAt: Carbon::createFromTimestamp($file->getMTime()),
                 encrypted: str_ends_with($file->getFilename(), '.enc'),
-                storageLocations: ['local'],
+                storageLocations: DatabaseBackupStorageLocations::for($file->getPathname()),
             ))
             ->sortByDesc(fn (DatabaseBackupFile $file): int => $file->createdAt->getTimestamp())
             ->values();
@@ -74,7 +74,9 @@ class DatabaseBackupService
         $path = $this->pathFor($name);
 
         if (File::isFile($path)) {
-            File::delete($path);
+            if (File::delete($path)) {
+                DatabaseBackupStorageLocations::forget($path);
+            }
         }
     }
 
@@ -191,7 +193,7 @@ class DatabaseBackupService
             encrypted: str_ends_with($importedName, '.enc'),
         );
 
-        $this->enforceRetention();
+        $this->enforceRetention($backup);
 
         return $backup;
     }
@@ -214,7 +216,7 @@ class DatabaseBackupService
             '-',
             (string) config('database.connections.'.config('database.default').'.database', 'database'),
         );
-        $timestamp = now()->format('Y-m-d_H-i-s');
+        $timestamp = now()->format('Y-m-d_H-i-s_u').'-'.bin2hex(random_bytes(8));
         $normalizedSuffix = trim((string) preg_replace('/[^A-Za-z0-9_.-]+/', '-', $suffix), '-');
 
         return "{$database}-{$timestamp}-{$normalizedSuffix}.dump";
@@ -245,12 +247,15 @@ class DatabaseBackupService
     {
         try {
             $uploaded = $this->cloudBackups->uploadIfEnabled($backup->path, $backup->name);
+            if ($uploaded) {
+                DatabaseBackupStorageLocations::rememberCloudUpload($backup->path);
+            }
         } catch (\Throwable $throwable) {
             report($throwable);
             $uploaded = false;
         }
 
-        $this->enforceRetention();
+        $this->enforceRetention($backup);
 
         return $uploaded
             ? new DatabaseBackupFile(
@@ -271,7 +276,7 @@ class DatabaseBackupService
         return $encrypted ? $name.'.enc' : $name;
     }
 
-    private function enforceRetention(): void
+    private function enforceRetention(DatabaseBackupFile $created): void
     {
         $settings = $this->settings->toArray();
         $retentionMode = $settings['retention_mode'];
@@ -281,7 +286,7 @@ class DatabaseBackupService
         }
 
         if ($retentionMode === 'count') {
-            $this->pruneByCount($settings['retention_count']);
+            $this->pruneByCount($settings['retention_count'], $created);
 
             return;
         }
@@ -291,10 +296,12 @@ class DatabaseBackupService
         }
     }
 
-    private function pruneByCount(int $retentionCount): void
+    private function pruneByCount(int $retentionCount, DatabaseBackupFile $created): void
     {
         $backupsToDelete = $this->list()
-            ->slice($retentionCount)
+            ->reject(fn (DatabaseBackupFile $backup): bool => $backup->name === $created->name)
+            ->values()
+            ->slice(max(0, $retentionCount - 1))
             ->pluck('name');
 
         foreach ($backupsToDelete as $backupName) {

@@ -59,6 +59,7 @@ return [
         'local' => 'Lokale Festplatte',
         'microsoft_cloud' => 'OneDrive/SharePoint',
     ],
+    'partial_created' => 'Ein unvollständiges Backup wurde gespeichert. :count Mandantensicherungen sind fehlgeschlagen.',
     'restore' => 'Wiederherstellen',
     'restore_all' => 'Alles wiederherstellen',
     'restore_confirmation_label' => 'Zur Bestätigung RESTORE eingeben',

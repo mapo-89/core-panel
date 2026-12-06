@@ -59,6 +59,7 @@ return [
         'local' => 'Local disk',
         'microsoft_cloud' => 'OneDrive/SharePoint',
     ],
+    'partial_created' => 'An incomplete backup was saved. :count tenant backups failed.',
     'restore' => 'Restore',
     'restore_all' => 'Restore everything',
     'restore_confirmation_label' => 'Type RESTORE to confirm',
