@@ -9,6 +9,7 @@ use CorePanel\Models\NotificationDelivery;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use Throwable;
 
 final class OperationsNotifier
 {
@@ -41,7 +42,13 @@ final class OperationsNotifier
             );
             if ($delivery->wasRecentlyCreated) {
                 $id = $delivery->getKey();
-                DB::afterCommit(fn () => SendOperationalNotification::dispatch($id)->afterCommit());
+                DB::afterCommit(function () use ($id): void {
+                    try {
+                        SendOperationalNotification::dispatch($id)->afterCommit();
+                    } catch (Throwable $exception) {
+                        report($exception);
+                    }
+                });
                 $count++;
             }
         }

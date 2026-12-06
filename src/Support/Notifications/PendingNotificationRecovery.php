@@ -7,6 +7,7 @@ namespace CorePanel\Support\Notifications;
 use CorePanel\Jobs\SendOperationalNotification;
 use CorePanel\Models\NotificationDelivery;
 use Illuminate\Support\Facades\Schema;
+use Throwable;
 
 class PendingNotificationRecovery
 {
@@ -16,11 +17,17 @@ class PendingNotificationRecovery
             return true;
         }
 
+        $successful = true;
         NotificationDelivery::query()->where('status', 'queued')->where('updated_at', '<', now()->subMinutes(15))
-            ->orderBy('created_at')->limit(100)->get(['id'])->each(function (NotificationDelivery $delivery): void {
-                SendOperationalNotification::dispatch($delivery->getKey())->afterCommit();
+            ->orderBy('created_at')->limit(100)->get(['id'])->each(function (NotificationDelivery $delivery) use (&$successful): void {
+                try {
+                    SendOperationalNotification::dispatch($delivery->getKey())->afterCommit();
+                } catch (Throwable $exception) {
+                    report($exception);
+                    $successful = false;
+                }
             });
 
-        return true;
+        return $successful;
     }
 }

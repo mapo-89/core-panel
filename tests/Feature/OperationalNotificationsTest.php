@@ -10,6 +10,7 @@ use CorePanel\Support\Notifications\OperationalMailNotification;
 use CorePanel\Support\Notifications\OperationsNotifier;
 use CorePanel\Support\Settings\SettingsRepository;
 use CorePanel\Tests\FakeUser;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
@@ -163,4 +164,30 @@ it('does not flash a submitted token into the session after validation errors', 
     $response = $this->actingAs($user)->from(route('core-panel.settings.index'))
         ->put(route('core-panel.settings.notifications.update'), operationalNotificationValues(['mail_recipients' => ['invalid']]));
     $response->assertSessionHasErrors('mail_recipients.0')->assertSessionMissing('_old_input.gotify_token');
+});
+
+it('persists all enabled operational channels when the queue is unavailable', function (): void {
+    app(NotificationSettings::class)->save(operationalNotificationValues());
+    Bus::shouldReceive('dispatch')->twice()->andThrow(new RuntimeException('Queue temporarily unavailable'));
+
+    expect(app(OperationsNotifier::class)->send('queue-outage', 'Failure', 'Details'))->toBe(2)
+        ->and(NotificationDelivery::query()->orderBy('channel')->pluck('channel')->all())->toBe(['gotify', 'mail'])
+        ->and(NotificationDelivery::query()->where('status', 'queued')->count())->toBe(2);
+});
+
+it('continues recovery for each stored delivery and reports queue failures', function (): void {
+    app(NotificationSettings::class)->save(operationalNotificationValues());
+    foreach (['gotify', 'mail'] as $channel) {
+        NotificationDelivery::query()->create([
+            'deduplication_key' => hash('sha256', 'recover-outage-'.$channel),
+            'channel' => $channel,
+            'status' => 'queued',
+            'payload' => [],
+            'updated_at' => now()->subMinutes(16),
+        ]);
+    }
+    Bus::shouldReceive('dispatch')->twice()->andThrow(new RuntimeException('Queue temporarily unavailable'));
+
+    $this->artisan('core-panel:notifications:dispatch')->assertFailed();
+    expect(NotificationDelivery::query()->where('status', 'queued')->count())->toBe(2);
 });
