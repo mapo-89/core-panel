@@ -701,20 +701,20 @@ it('does not install outside the configured maintenance window', function (): vo
     Http::assertNothingSent();
 });
 
-it('allows a due installation grace tail past the maintenance window end', function (): void {
+it('does not start installations after the maintenance window closes even within the grace period', function (): void {
     Carbon::setTestNow('2026-09-07 04:05:00 UTC');
     persistAutomaticSystemUpdateSettings(
         time: '03:59',
         windowStart: '02:00',
         windowEnd: '04:00',
     );
-    fakeAvailableSystemUpdate();
+    Http::fake();
 
     $this->artisan('system-updates:auto')
-        ->expectsOutputToContain('System update automation updated: update started')
+        ->expectsOutputToContain('System update automation skipped: outside maintenance window')
         ->assertSuccessful();
 
-    Http::assertSentCount(3);
+    Http::assertNothingSent();
 });
 
 it('does not start a parallel update and releases its coordination lock after errors', function (): void {
@@ -735,4 +735,23 @@ it('does not start a parallel update and releases its coordination lock after er
     $this->artisan('system-updates:auto')->assertFailed();
 
     expect(Cache::lock('core-panel:system-updates:auto', 900)->get())->toBeTrue();
+});
+
+it('rechecks the maintenance window after a slow update check', function (): void {
+    Carbon::setTestNow('2026-09-07 03:59:00 UTC');
+    persistAutomaticSystemUpdateSettings(time: '03:59', windowStart: '02:00', windowEnd: '04:00');
+    Http::fake([
+        'system-updater:8080/status' => Http::response(['update_running' => false]),
+        'system-updater:8080/check' => function () {
+            Carbon::setTestNow('2026-09-07 04:00:01 UTC');
+
+            return Http::response(['update_available' => true]);
+        },
+    ]);
+
+    $this->artisan('system-updates:auto')
+        ->expectsOutputToContain('System update automation skipped: outside maintenance window')
+        ->assertSuccessful();
+    Http::assertSentCount(2);
+    expect(app(SystemUpdateSettings::class)->pendingAutomaticAttempt())->toBeNull();
 });

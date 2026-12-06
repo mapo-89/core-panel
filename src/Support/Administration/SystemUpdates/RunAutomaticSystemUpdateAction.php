@@ -74,7 +74,7 @@ final readonly class RunAutomaticSystemUpdateAction
 
             if ($settings['mode'] === SystemUpdateMode::Install->value
                 && $settings['maintenance_window_enabled']
-                && ! $this->isWithinMaintenanceWindow($settings, $executionSlot['scheduled_at'])) {
+                && ! $this->isWithinMaintenanceWindow($settings, $now)) {
                 return $this->skipped('outside maintenance window');
             }
 
@@ -95,6 +95,10 @@ final readonly class RunAutomaticSystemUpdateAction
             $check = $this->updater->check();
 
             if ($settings['mode'] === SystemUpdateMode::Install->value && (bool) data_get($check, 'update_available', false)) {
+                if ($settings['maintenance_window_enabled'] && ! $this->isWithinMaintenanceWindow($settings, now($settings['timezone']))) {
+                    return $this->skipped('outside maintenance window');
+                }
+
                 $attemptId = (string) Str::uuid();
                 $update = $this->updater->update($attemptId);
                 Log::info('Automatic system update started.', [
