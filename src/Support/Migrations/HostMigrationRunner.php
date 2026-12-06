@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CorePanel\Support\Migrations;
 
 use Illuminate\Console\Command;
+use RuntimeException;
 
 final readonly class HostMigrationRunner
 {
@@ -18,10 +19,14 @@ final readonly class HostMigrationRunner
             return;
         }
 
-        $command->call('migrate', [
+        $exitCode = $command->call('migrate', [
             '--force' => true,
             '--path' => $migrationFiles,
             '--realpath' => true,
         ]);
+
+        if ($exitCode !== Command::SUCCESS) {
+            throw new RuntimeException('Host database migrations could not be executed.');
+        }
     }
 }
