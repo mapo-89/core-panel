@@ -5,7 +5,7 @@
     "version": "1.7.1",
     "license": "MIT",
     "require": {
-        "darkaonline/l5-swagger": "^11.0",
+        "darkaonline/l5-swagger": "^11.0 || ^12.0",
         "erag/laravel-pwa": "^2.1",
         "php": "^8.5",
         "inertiajs/inertia-laravel": "^3.0",

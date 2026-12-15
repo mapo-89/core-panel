@@ -246,6 +246,12 @@ final class CorePanelServiceProvider extends PackageServiceProvider
 
     public function bootingPackage(): void
     {
+        // Published configurations without a scan mode relied on Classic in L5-Swagger 11.
+        $swaggerScanMode = 'l5-swagger.defaults.scanOptions.mode';
+        if (! config($swaggerScanMode)) {
+            config()->set($swaggerScanMode, 'classic');
+        }
+
         config()->set('core-panel.runtime_timezone', config('core-panel.runtime_timezone', config('app.timezone', 'UTC')));
         config()->set('app.timezone', 'UTC');
         date_default_timezone_set('UTC');

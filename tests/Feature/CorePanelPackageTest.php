@@ -3558,7 +3558,7 @@ it('ships a dedicated developer workspace with route inspection and swagger-back
         ->and($openApiUsers)->toContain("path: '/api/v1/users/{user}'")
         ->and($openApiInfo)->not->toContain('#[OA\\PathItem(path: \'/\')]')
         ->and(file_get_contents(__DIR__.'/../../resources/css/theme/_tabs.css'))->toContain('.cp-side-tabs__panel-surface--unpadded {')
-        ->and($composer)->toContain('"darkaonline/l5-swagger": "^11.0"');
+        ->and($composer)->toContain('"darkaonline/l5-swagger": "^11.0 || ^12.0"');
 });
 
 it('ships locale switching assets and shared locale scaffolding', function (): void {
