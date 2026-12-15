@@ -80,19 +80,13 @@ final class UserAvatarController extends Controller
             throw new NotFoundHttpException;
         }
 
-        if (method_exists($target, 'getFirstMedia')) {
-            $media = $target->getFirstMedia('avatars');
-
-            if ($media !== null) {
-                $this->media->delete($media);
-
-                $this->activityLog
-                    ->withCauser($request->user())
-                    ->log($target, 'deleted', [
-                        'collection' => 'avatars',
-                        'subject_type' => 'media',
-                    ]);
-            }
+        if ($this->media->removeAvatar($target)) {
+            $this->activityLog
+                ->withCauser($request->user())
+                ->log($target, 'deleted', [
+                    'collection' => 'avatars',
+                    'subject_type' => 'media',
+                ]);
         }
 
         if ($request->expectsJson()) {

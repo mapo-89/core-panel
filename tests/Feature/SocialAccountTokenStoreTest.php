@@ -5,6 +5,7 @@ declare(strict_types=1);
 use CorePanel\Models\SocialAccount as SocialAccountModel;
 use CorePanel\Support\Socialite\SocialAccountStore;
 use CorePanel\Tests\FakeUser as User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
@@ -65,3 +66,39 @@ function createCorePanelStoreUser(): User
         'password' => 'unused-test-password',
     ]);
 }
+
+test('explicit microsoft reconnect clears an unreadable old refresh token when none is returned', function (): void {
+    $user = createCorePanelStoreUser();
+    $store = app(SocialAccountStore::class);
+    $account = $store->upsertForUserWithAttributes($user, 'microsoft', [
+        'provider_user_id' => 'fixture-user', 'token' => 'old', 'refresh_token' => 'old-refresh',
+    ]);
+    DB::table('social_accounts')->where('id', $account->getKey())->update(['refresh_token_encrypted' => 'broken-fixture']);
+    $reconnected = $store->upsertForUserWithAttributes($user, 'microsoft', [
+        'provider_user_id' => 'fixture-user', 'token' => 'new-access',
+    ]);
+
+    expect($reconnected->getKey())->toBe($account->getKey())
+        ->and($reconnected->getAttribute('token_encrypted'))->toBe('new-access')
+        ->and($reconnected->getAttribute('refresh_token_encrypted'))->toBeNull();
+});
+
+test('microsoft reconnect renews both unreadable token fields without changing account identity', function (?string $replacementRefresh): void {
+    $user = createCorePanelStoreUser();
+    $store = app(SocialAccountStore::class);
+    $account = $store->upsertForUserWithAttributes($user, 'microsoft', [
+        'provider_user_id' => 'corrupted-fixture', 'token' => 'old-token', 'refresh_token' => 'old-refresh',
+    ]);
+    DB::table('social_accounts')->where('id', $account->getKey())->update([
+        'token_encrypted' => 'corrupt-access', 'refresh_token_encrypted' => 'corrupt-refresh',
+    ]);
+
+    $reconnected = $store->upsertForUserWithAttributes($user, 'microsoft', [
+        'provider_user_id' => 'corrupted-fixture', 'token' => 'new-access', 'refresh_token' => $replacementRefresh,
+    ])->fresh();
+    expect($reconnected->getKey())->toBe($account->getKey())
+        ->and($reconnected->getAttribute('user_id'))->toBe((string) $user->getKey())
+        ->and($reconnected->getAttribute('token_encrypted'))->toBe('new-access')
+        ->and($reconnected->getAttribute('refresh_token_encrypted'))->toBe($replacementRefresh)
+        ->and(SocialAccountModel::query()->count())->toBe(1);
+})->with([null, 'new-refresh']);

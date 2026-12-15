@@ -835,7 +835,7 @@ it('ships split user name scaffolding without legacy user name migration fallbac
         ->and($inertiaMiddleware)->not->toContain("'firstName' => \$firstName,\n                    'lastName' => \$lastName,\n                    'name' =>")
         ->and($inertiaMiddleware)->toContain('CorePanelSharedProps')
         ->and($inertiaProps)->toContain('UserModelManager')
-        ->and($inertiaProps)->toContain("'presenceStatus' => \$this->presence->statusFor(\$user),")
+        ->and($inertiaProps)->toContain("'presenceStatus' => \$resolve(fn (): string => \$this->presence->statusFor(\$user)),")
         ->and($presenceMiddleware)->toContain('use CorePanel\\Support\\Presence\\PresenceManager;')
         ->and($presenceMiddleware)->toContain('private PresenceManager $presence')
         ->and($presenceMiddleware)->toContain('$this->presence->touch($user);')
@@ -2282,9 +2282,9 @@ it('shares auth, locale, and upload state with the scaffold inertia middleware',
         ->and($middleware)->toContain('array_replace_recursive')
         ->and($middleware)->toContain('hostSharedProps')
         ->and($props)->toContain('use Illuminate\\Support\\Arr;')
-        ->and($props)->toContain("'permissions' => \$this->users->permissionNames(\$user),")
-        ->and($props)->toContain("'role' => \$this->users->primaryRole(\$user),")
-        ->and($props)->toContain("'presenceStatus' => \$this->presence->statusFor(\$user),");
+        ->and($props)->toContain("'permissions' => \$resolve(fn (): array => \$this->users->permissionNames(\$user)),")
+        ->and($props)->toContain("'role' => \$resolve(fn (): ?string => \$this->users->primaryRole(\$user)),")
+        ->and($props)->toContain("'presenceStatus' => \$resolve(fn (): string => \$this->presence->statusFor(\$user)),");
 });
 
 it('keeps the core user management index page free of tenant datasets', function (): void {

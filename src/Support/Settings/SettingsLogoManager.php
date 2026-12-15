@@ -57,6 +57,7 @@ final readonly class SettingsLogoManager
             ->where('group', self::GROUP)
             ->where('key', self::KEY)
             ->delete();
+        event(new BrandingChanged);
     }
 
     /**
@@ -86,6 +87,7 @@ final readonly class SettingsLogoManager
             ],
         ]);
         $record->save();
+        event(new BrandingChanged);
 
         return [
             'path' => $path,

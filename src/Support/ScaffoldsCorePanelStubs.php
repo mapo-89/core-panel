@@ -68,6 +68,8 @@ final readonly class ScaffoldsCorePanelStubs
      * @var array<string, string>
      */
     private const UPDATE_PRESERVED_PHP_ENVIRONMENT_DEFAULTS = [
+        'HORIZON_FAIR_WORKER' => '${HORIZON_FAIR_WORKER:-false}',
+        'HORIZON_SNAPSHOT_MINUTE_OFFSET' => '${HORIZON_SNAPSHOT_MINUTE_OFFSET:-0}',
         'SYSTEM_UPDATES_AUTOMATIC_GRACE_MINUTES' => '${SYSTEM_UPDATES_AUTOMATIC_GRACE_MINUTES:-15}',
         'SYSTEM_UPDATES_AUTOMATIC_INTERVAL' => '${SYSTEM_UPDATES_AUTOMATIC_INTERVAL:-daily}',
         'SYSTEM_UPDATES_AUTOMATIC_MAINTENANCE_WINDOW_ENABLED' => '${SYSTEM_UPDATES_AUTOMATIC_MAINTENANCE_WINDOW_ENABLED:-true}',
@@ -89,6 +91,7 @@ final readonly class ScaffoldsCorePanelStubs
         '.gitea/workflows/ci.yml',
         '.github/workflows/ci.yml',
         'bootstrap/app.php',
+        'app/Http/Middleware/HandleInertiaRequests.php',
         '.docker/bin/php-entrypoint.sh',
         '.docker/bin/prepare-local-environment.sh',
         '.docker/bin/start-dev-app.sh',
@@ -133,6 +136,7 @@ final readonly class ScaffoldsCorePanelStubs
         'lang/en/page-user-groups.php',
         'lang/en/system_updates.php',
         'config/database.php',
+        'config/horizon.php',
         'config/l5-swagger.php',
         'config/pwa.php',
         'config/services.php',
@@ -226,7 +230,14 @@ final readonly class ScaffoldsCorePanelStubs
      * @var array<string, list<string>>
      */
     private const LEGACY_CRITICAL_SCAFFOLD_HASHES = [
+        'app/Http/Middleware/HandleInertiaRequests.php' => [
+            'b63ae244307a174a2a63ad5ad9a6317245d0211ec7dae1e9ce4ce9b1f594ff69',
+        ],
+        'config/horizon.php' => [
+            '80532ea286748a565bb84ef3ed2d8d34078f5c44634f50164542eeeb72b7692e',
+        ],
         '.env.example' => [
+            '4ab0026e9061298d8045a9b5bb48c72edcdf7981e9555289cff176cbcdf12a42',
             '5207d5d477924630259b04826676383026a0e1da6ab5c36fe14a7d75f4cd0145',
             'ddb7079e5c75363cbf1290ba711f23da6cccff390cf6f7d7838a654852d3c342',
             'bbb07409482841fef636a17a1a61f8f229267c51175a22a924281854f3011ed7',
@@ -1486,6 +1497,13 @@ PHP,
         }
 
         if (
+            in_array($relativePath, ['app/Http/Middleware/HandleInertiaRequests.php', 'config/horizon.php'], true)
+            && $this->isCustomizedRuntimeMigrationScaffold($relativePath, $root)
+        ) {
+            return false;
+        }
+
+        if (
             $this->isCriticalVersionedUpdateScaffold($relativePath)
             && $this->files->exists($root.'/'.$relativePath)
             && ! $this->hasScaffoldBaseline($relativePath, $root)
@@ -1554,7 +1572,9 @@ PHP,
         return in_array($relativePath, [
             '.env.example',
             'bootstrap/app.php',
+            'app/Http/Middleware/HandleInertiaRequests.php',
             'config/database.php',
+            'config/horizon.php',
             'config/l5-swagger.php',
             'resources/js/components/AppIcon.vue',
             '.docker/bin/php-entrypoint.sh',

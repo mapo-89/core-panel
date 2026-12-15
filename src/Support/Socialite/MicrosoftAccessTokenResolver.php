@@ -58,14 +58,8 @@ final class MicrosoftAccessTokenResolver
                 $account->getAttribute('refresh_token_encrypted'),
             );
         } catch (DecryptException $exception) {
-            $accountDeleted = false;
-
-            if ($account->exists) {
-                $accountDeleted = (bool) $account->delete();
-            }
-
             Log::warning('Microsoft social account token could not be decrypted.', [
-                'account_deleted' => $accountDeleted,
+                'account_deleted' => false,
                 'provider' => $account->getAttribute('provider'),
                 'social_account_id' => $this->socialAccountKey($account),
                 'user_id' => $this->normalizeString($account->getAttribute('user_id')),

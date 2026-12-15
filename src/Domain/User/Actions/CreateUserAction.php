@@ -72,11 +72,7 @@ final readonly class CreateUserAction
             $user->save();
 
             if ($this->users->supportsMedia() && ($attributes['avatar'] ?? null) instanceof UploadedFile) {
-                if (method_exists($user, 'clearMediaCollection')) {
-                    $user->clearMediaCollection('avatars');
-                }
-
-                $this->media->upload($user, $attributes['avatar'], 'avatars');
+                $this->media->replaceCollectionFile($user, $attributes['avatar'], 'avatars');
             }
 
             $this->assignRoles->execute(

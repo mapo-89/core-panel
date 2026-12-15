@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+$fairWorker = (bool) env('HORIZON_FAIR_WORKER', env('CORE_PANEL_HORIZON_FAIR_WORKER', false));
+
 return [
     'domain' => env('HORIZON_DOMAIN'),
     'path' => env('HORIZON_PATH', 'horizon'),
@@ -34,11 +36,12 @@ return [
         'supervisor-1' => [
             'connection' => 'redis',
             'queue' => ['default', 'mail', 'imports', 'exports', 'media'],
-            'balance' => 'auto',
+            'balance' => $fairWorker ? false : 'auto',
+            'workersName' => $fairWorker ? 'core-panel-fair' : 'default',
             'autoScalingStrategy' => 'time',
             'balanceCooldown' => 3,
             'balanceMaxShift' => 1,
-            'maxProcesses' => 5,
+            'maxProcesses' => $fairWorker ? 1 : 5,
             'maxTime' => 0,
             'maxJobs' => 0,
             'memory' => 256,
@@ -51,14 +54,14 @@ return [
     'environments' => [
         'production' => [
             'supervisor-1' => [
-                'maxProcesses' => 10,
+                'maxProcesses' => $fairWorker ? 1 : 10,
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],
         ],
         'local' => [
             'supervisor-1' => [
-                'maxProcesses' => 2,
+                'maxProcesses' => $fairWorker ? 1 : 2,
             ],
         ],
     ],

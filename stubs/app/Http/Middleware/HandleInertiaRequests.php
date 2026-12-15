@@ -22,9 +22,8 @@ class HandleInertiaRequests extends Middleware
     /** @return array<string, mixed> */
     public function share(Request $request): array
     {
-        return array_replace_recursive(
-            parent::share($request),
-            $this->corePanelProps->forRequest($request),
+        return $this->corePanelProps->merge(
+            array_replace_recursive(parent::share($request), $this->corePanelProps->forRequest($request, lazy: true)),
             $this->hostSharedProps($request),
         );
     }

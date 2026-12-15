@@ -96,11 +96,31 @@ if ($result['token'] !== null) {
 
 The resolver uses Microsoft credentials from authentication settings with `services.microsoft` fallbacks, scopes from `core-panel.auth.socialite.providers.microsoft.scopes`, and HTTP options from `services.microsoft.guzzle`. Request `offline_access` during authorization to obtain a refresh token. Host-specific Graph permissions remain host configuration; this change adds or removes no scopes.
 
-Rotated tokens are saved before checking Graph availability. Responses without a new refresh token retain the previous token. Temporary transport or Graph failures report unavailability instead of requiring reconnection. Failure logs contain only sanitized phase/status/error codes. PostgreSQL timestamp writes include the timezone offset so runtime timezone changes do not shift expiry. Existing incorrect expiry values are not rewritten retroactively; a subsequent successful refresh replaces them.
+Rotated tokens are saved before checking Graph availability. Responses without a new refresh token retain the previous token. Temporary transport or Graph failures report unavailability instead of requiring reconnection. Unreadable encrypted credentials report that reconnection is required without deleting the linked account. An explicit same-user Microsoft reconnect replaces the credentials and drops an unreadable retained refresh token if no new refresh token is provided. Failure logs contain only sanitized phase/status/error codes. PostgreSQL timestamp writes include the timezone offset so runtime timezone changes do not shift expiry. Existing incorrect expiry values are not rewritten retroactively; a subsequent successful refresh replaces them.
 
 After adopting a package release containing this service, hosts can replace their local resolver and redundant token persistence overrides with the package implementation. Keep application-specific scopes and integration behavior in the host.
 
 The PostgreSQL regression suite is opt-in: set `CORE_PANEL_TEST_PGSQL_DATABASE`, `CORE_PANEL_TEST_PGSQL_HOST`, `CORE_PANEL_TEST_PGSQL_PORT`, `CORE_PANEL_TEST_PGSQL_USERNAME` and `CORE_PANEL_TEST_PGSQL_PASSWORD` for a dedicated test database, then run `vendor/bin/pest packages/core-panel/tests/Feature/MicrosoftTokenPostgresTimezoneTest.php` from the monorepo. It uses transaction-local temporary tables and verifies consecutive refreshes across timezone and daylight-saving changes.
+
+## Shared performance options
+
+Hosts can opt into lazy shared props without changing the Inertia response shape:
+
+```php
+$corePanel = app(\CorePanel\Support\Inertia\CorePanelSharedProps::class);
+$shared = $corePanel->merge(
+    $corePanel->forRequest($request, lazy: true),
+    $hostOverrides,
+);
+```
+
+The generated Inertia middleware uses lazy props and preserves nested host settings. Use the merge helper instead of a raw recursive array replacement when combining lazy props with host overrides. Existing callers of `forRequest($request)` retain the eager API; preferences and permissions are resolved per request, not cached between users.
+
+For resource-constrained Horizon deployments, set `HORIZON_FAIR_WORKER=true`. The generated Horizon configuration uses a single worker named `core-panel-fair` with non-blocking Redis and no auto-balancing. It polls queues round-robin, including normal pause/resume support. Existing custom Horizon configurations must set the supervisor's `workersName` to `core-panel-fair`, use the `redis` connection with `block_for=null`, and configure `balance=false` and their desired worker count explicitly. Defaults remain unchanged when disabled. If the Redis connection is incompatible, CorePanel logs a warning for console processes and leaves standard worker polling active instead of failing application or scheduler startup.
+
+Spread recurring host tasks using `CorePanel\Support\Scheduling\SchedulePhase::minutes(5, 2)` as the cron expression for minutes 02, 07, 12, and so on. `HORIZON_SNAPSHOT_MINUTE_OFFSET=2` changes only the five-minute Horizon snapshot timing. Offsets from 0 through 4 are valid for the snapshot. Invalid values log a warning and fall back to the standard cadence; per-minute backup and update tasks are unaffected. The production and Portainer scaffolds forward both Horizon environment options.
+
+Apps with derived avatar collections can configure `core-panel.files.avatar.dependent_collections`, for example `['mail_avatars']`. Successful avatar replacement removes unchanged older derivatives while retaining freshly generated media records; removal clears the configured dependent collections. Do not include unrelated file collections. Use the shared `MediaService::replaceCollectionFile()`, `replaceCollectionFromUrl()`, `importAvatarIfMissing()` and `removeAvatar()` methods for custom host avatar endpoints. Avatar mutations lock the owner record and defer removal of affected media files until the database commit. A failed listener or surrounding transaction rolls back the media rows, reverses file-name changes (including conversions), and discards new files. File-name collisions or changes to a protected media disk or directory must be resolved in a separate operation.
 
 ## Generic OpenID Connect login
 

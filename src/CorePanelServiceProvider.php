@@ -79,12 +79,15 @@ use CorePanel\Support\Forms\FormModelManager;
 use CorePanel\Support\Fortify\HostActionOverrides;
 use CorePanel\Support\Generators\CorePanelGenerator;
 use CorePanel\Support\Horizon\DefaultHorizonAccess;
+use CorePanel\Support\Horizon\FairQueuePopper;
 use CorePanel\Support\Install\AppServiceProviderMerger;
 use CorePanel\Support\Install\BackupManager;
 use CorePanel\Support\Install\CorePanelInstaller;
 use CorePanel\Support\LocaleResolver as RequestLocaleResolver;
 use CorePanel\Support\Mail\RuntimeMailSettings;
+use CorePanel\Support\Media\AvatarMediaRollbackBatch;
 use CorePanel\Support\Media\CorePanelMediaPathGenerator;
+use CorePanel\Support\Media\DeferredAvatarFileRemover;
 use CorePanel\Support\Media\MediaService;
 use CorePanel\Support\Migrations\HostMigrationExecutor;
 use CorePanel\Support\Migrations\ManagedMigrationScaffoldMigrator;
@@ -122,6 +125,7 @@ use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\ConnectionEstablished;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Queue\Events\JobFailed;
@@ -129,6 +133,7 @@ use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Laravel\Horizon\Horizon;
 use Laravel\Passport\Passport;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
@@ -137,6 +142,7 @@ use SocialiteProviders\Microsoft\Provider as MicrosoftProvider;
 use Spatie\Activitylog\Models\Activity as SpatieActivity;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
+use Spatie\MediaLibrary\MediaCollections\Models\Media as SpatieMedia;
 use Spatie\MediaLibrary\Support\PathGenerator\PathGeneratorFactory;
 
 final class CorePanelServiceProvider extends PackageServiceProvider
@@ -189,6 +195,7 @@ final class CorePanelServiceProvider extends PackageServiceProvider
         $this->app->scoped(ManagedMigrationScaffoldMigrator::class);
         $this->app->scoped(ListBrowserSessions::class);
         $this->app->scoped(MediaService::class);
+        $this->app->singleton(AvatarMediaRollbackBatch::class);
         $this->app->scoped(RunAutomaticSystemUpdateAction::class);
         $this->app->scoped(ApplicationHealthUrl::class);
         $this->app->scoped(SystemUpdateSettings::class);
@@ -258,6 +265,9 @@ final class CorePanelServiceProvider extends PackageServiceProvider
 
         $this->app['events']->listen(ConnectionEstablished::class, static function (ConnectionEstablished $event): void {
             PostgresDateTimeGrammar::apply($event->connection);
+        });
+        $this->app['events']->listen(TransactionRolledBack::class, static function (TransactionRolledBack $event): void {
+            app(AvatarMediaRollbackBatch::class)->flush($event->connection);
         });
         foreach ($this->app['db']->getConnections() as $connection) {
             PostgresDateTimeGrammar::apply($connection);
@@ -391,6 +401,25 @@ final class CorePanelServiceProvider extends PackageServiceProvider
         config()->set('media-library.media_model', Media::class);
         config()->set('media-library.path_generator', CorePanelMediaPathGenerator::class);
 
+        $this->app['events']->listen('eloquent.saving: *', static function (string $event, array $payload): void {
+            $media = $payload[0] ?? null;
+            if ($media instanceof SpatieMedia && app()->bound(DeferredAvatarFileRemover::class)) {
+                app(DeferredAvatarFileRemover::class)->trackSaving($media);
+            }
+        });
+        $this->app['events']->listen('eloquent.saved: *', static function (string $event, array $payload): void {
+            $media = $payload[0] ?? null;
+            if ($media instanceof SpatieMedia && app()->bound(DeferredAvatarFileRemover::class)) {
+                app(DeferredAvatarFileRemover::class)->trackSaved($media);
+            }
+        });
+        $this->app['events']->listen('eloquent.created: *', static function (string $event, array $payload): void {
+            $media = $payload[0] ?? null;
+            if ($media instanceof SpatieMedia && app()->bound(DeferredAvatarFileRemover::class)) {
+                app(DeferredAvatarFileRemover::class)->trackCreated($media);
+            }
+        });
+
         if (class_exists(PathGeneratorFactory::class)) {
             PathGeneratorFactory::setCustomPathGenerators(ManagedFile::class, CorePanelMediaPathGenerator::class);
         }
@@ -405,6 +434,12 @@ final class CorePanelServiceProvider extends PackageServiceProvider
     {
         if (! (bool) config('core-panel.horizon.enabled', true) || ! class_exists(Horizon::class)) {
             return;
+        }
+
+        if ($this->app->runningInConsole() && (bool) config('core-panel.horizon.fair_worker', false)) {
+            if (! $this->app->make(FairQueuePopper::class)->register()) {
+                Log::warning('Fair Horizon queue polling is disabled because the redis queue connection is not non-blocking. Standard worker polling remains active.');
+            }
         }
 
         $this->app->booted(static function (): void {

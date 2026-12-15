@@ -86,6 +86,7 @@ return [
         'avatar' => [
             'allowed_mime_types' => ['image/jpeg', 'image/png', 'image/webp'],
             'max_upload_size' => 10240,
+            'dependent_collections' => [],
         ],
         'disk' => env('FILESYSTEM_DISK', 'public'),
         'logo' => [
@@ -110,6 +111,8 @@ return [
 
     'horizon' => [
         'enabled' => $env('HORIZON_ENABLED', 'CORE_PANEL_HORIZON_ENABLED', true),
+        'fair_worker' => $env('HORIZON_FAIR_WORKER', 'CORE_PANEL_HORIZON_FAIR_WORKER', false),
+        'snapshot_minute_offset' => $env('HORIZON_SNAPSHOT_MINUTE_OFFSET', 'CORE_PANEL_HORIZON_SNAPSHOT_MINUTE_OFFSET', 0),
         'slack' => [
             'channel' => $env('HORIZON_SLACK_CHANNEL', 'CORE_PANEL_HORIZON_SLACK_CHANNEL'),
             'webhook_url' => $env('HORIZON_SLACK_WEBHOOK_URL', 'CORE_PANEL_HORIZON_SLACK_WEBHOOK_URL'),

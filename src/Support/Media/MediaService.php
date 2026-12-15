@@ -29,12 +29,124 @@ final readonly class MediaService
 
     public function replaceCollectionFile(Model $model, UploadedFile $file, string $collection): Media
     {
-        $mediaModel = $this->mediaModel($model);
-        $media = $this->upload($mediaModel, $file, $collection);
+        return $this->replaceCollection($model, $collection, fn (): Media => $this->upload($model, $file, $collection));
+    }
 
+    /** @param array<string, mixed> $customProperties */
+    public function replaceCollectionFromUrl(
+        Model $model,
+        string $url,
+        string $collection,
+        ?string $fileName = null,
+        array $customProperties = [],
+    ): Media {
+        return $this->replaceCollection($model, $collection, fn (): Media => $this->uploadFromUrlWithProperties($model, $url, $collection, $fileName, $customProperties));
+    }
+
+    /** @param array<string, mixed> $customProperties */
+    public function importAvatarIfMissing(Model $model, string $url, array $customProperties = []): ?Media
+    {
+        $mediaModel = $this->mediaModel($model);
+
+        return app(AvatarMediaMutation::class)->run($mediaModel, ['avatars', ...$this->avatarDependentCollections()], function () use ($mediaModel, $url, $customProperties): ?Media {
+            $hasAvatar = method_exists($mediaModel, 'getFirstMedia')
+                ? $mediaModel->getFirstMedia('avatars') !== null
+                : $mediaModel->hasMedia('avatars');
+
+            if ($hasAvatar) {
+                return null;
+            }
+
+            return $this->replaceAvatar($mediaModel, fn (): Media => $this->uploadFromUrlWithProperties($mediaModel, $url, 'avatars', customProperties: $customProperties));
+        });
+    }
+
+    public function removeAvatar(Model $model): bool
+    {
+        $mediaModel = $this->mediaModel($model);
+        $collections = ['avatars', ...$this->avatarDependentCollections()];
+
+        return app(AvatarMediaMutation::class)->run($mediaModel, $collections, function () use ($mediaModel, $collections): bool {
+            $hadAvatar = method_exists($mediaModel, 'getFirstMedia')
+                ? $mediaModel->getFirstMedia('avatars') !== null
+                : $mediaModel->hasMedia('avatars');
+
+            foreach ($collections as $collection) {
+                $mediaModel->clearMediaCollection($collection);
+            }
+
+            return $hadAvatar;
+        });
+    }
+
+    /** @param \Closure(): Media $upload */
+    private function replaceCollection(Model $model, string $collection, \Closure $upload): Media
+    {
+        $mediaModel = $this->mediaModel($model);
+        if ($collection !== 'avatars') {
+            $media = $upload();
+            $model->unsetRelation('media');
+            $mediaModel->clearMediaCollectionExcept($collection, [$media]);
+            $model->unsetRelation('media');
+
+            return $media;
+        }
+
+        return app(AvatarMediaMutation::class)->run(
+            $mediaModel,
+            ['avatars', ...$this->avatarDependentCollections()],
+            fn (): Media => $this->replaceAvatar($mediaModel, $upload),
+        );
+    }
+
+    /**
+     * @param  Model&HasMedia  $model
+     * @param  \Closure(): Media  $upload
+     */
+    private function replaceAvatar(Model $model, \Closure $upload): Media
+    {
+        $mediaModel = $model;
+        $collection = 'avatars';
+        $previous = [];
+        foreach ($this->avatarDependentCollections() as $dependent) {
+            foreach ($mediaModel->getMedia($dependent) as $old) {
+                $id = $old->getKey();
+                if (is_int($id) || is_string($id)) {
+                    $previous[$dependent][(string) $id] = $old->getRawOriginal();
+                }
+            }
+        }
+
+        $media = $upload();
+        $model->unsetRelation('media');
         $mediaModel->clearMediaCollectionExcept($collection, [$media]);
 
+        foreach ($previous as $dependent => $snapshots) {
+            // Upload listeners may have generated new variants or updated existing
+            // records. Remove only unchanged versions from before the upload.
+            $model->unsetRelation('media');
+            foreach ($mediaModel->getMedia($dependent) as $old) {
+                $id = $old->getKey();
+                if ((is_int($id) || is_string($id)) && ($snapshots[(string) $id] ?? null) === $old->getRawOriginal()) {
+                    $this->delete($old);
+                }
+            }
+        }
+
+        $model->unsetRelation('media');
+
         return $media;
+    }
+
+    /** @return list<string> */
+    private function avatarDependentCollections(): array
+    {
+        $configured = config('core-panel.files.avatar.dependent_collections', []);
+
+        return is_array($configured) ? array_values(array_unique(array_filter(
+            $configured,
+            static fn (mixed $name): bool => is_string($name) && trim($name) !== '' && $name !== 'avatars',
+        ))) : [];
     }
 
     public function uploadFromUrl(Model $model, string $url, string $collection, ?string $fileName = null): Media
@@ -213,10 +325,7 @@ final readonly class MediaService
         };
     }
 
-    /**
-     * @return Model&HasMedia
-     */
-    private function mediaModel(Model $model): Model
+    private function mediaModel(Model $model): Model&HasMedia
     {
         $this->requirePackage(
             HasMedia::class,

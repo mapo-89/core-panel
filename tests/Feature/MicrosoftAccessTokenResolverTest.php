@@ -141,7 +141,7 @@ it('refreshes the microsoft token when the current one is expired', function ():
         ->and($account->getAttribute('refresh_token_encrypted'))->toBe('new-refresh-token');
 });
 
-it('deletes a broken microsoft account so the connection can be reconnected cleanly', function (): void {
+it('keeps a broken microsoft account and reports that reconnection is required', function (string $field): void {
     config([
         'services.microsoft.client_id' => 'client-id',
         'services.microsoft.client_secret' => 'client-secret',
@@ -152,18 +152,17 @@ it('deletes a broken microsoft account so the connection can be reconnected clea
         'email' => 'sender@example.com',
     ]);
 
-    DB::table('social_accounts')->insert([
-        'id' => (string) Str::uuid(),
+    Http::fake();
+    $account = SocialAccount::query()->create([
         'user_id' => $user->getKey(),
         'provider' => 'microsoft',
         'provider_user_id' => 'graph-user',
         'provider_email' => 'sender@example.com',
-        'token_encrypted' => 'broken-encrypted-token',
-        'refresh_token_encrypted' => 'broken-encrypted-refresh-token',
+        'token_encrypted' => fakeMicrosoftJwt('User.Read Mail.Send'),
+        'refresh_token_encrypted' => 'valid-refresh-token',
         'expires_at' => now()->addHour(),
-        'created_at' => now(),
-        'updated_at' => now(),
     ]);
+    DB::table('social_accounts')->where('id', $account->getKey())->update([$field => 'broken-encrypted-token']);
 
     $resolved = app(MicrosoftAccessTokenResolver::class)->forUser(
         $user,
@@ -171,13 +170,10 @@ it('deletes a broken microsoft account so the connection can be reconnected clea
 
     expect($resolved['token'])->toBeNull()
         ->and($resolved['message'])->toBe(__('core-panel::page-settings.microsoft_reconnect_required'))
-        ->and(
-            SocialAccount::query()
-                ->where('provider', 'microsoft')
-                ->where('user_id', $user->getKey())
-                ->exists(),
-        )->toBeFalse();
-});
+        ->and(SocialAccount::query()->find($account->getKey()))->not->toBeNull()
+        ->and(SocialAccount::query()->findOrFail($account->getKey())->getRawOriginal($field))->toBe('broken-encrypted-token');
+    Http::assertNothingSent();
+})->with(['token_encrypted', 'refresh_token_encrypted']);
 
 function fakeMicrosoftJwt(string $scopes): string
 {

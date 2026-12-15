@@ -76,10 +76,9 @@ final readonly class UpdateUserAction
                 $this->media->replaceCollectionFile($user, $attributes['avatar'], 'avatars');
             } elseif (
                 $this->users->supportsMedia() &&
-                method_exists($user, 'clearMediaCollection') &&
                 ($attributes['remove_avatar'] ?? false) === true
             ) {
-                $user->clearMediaCollection('avatars');
+                $this->media->removeAvatar($user);
             }
         });
 

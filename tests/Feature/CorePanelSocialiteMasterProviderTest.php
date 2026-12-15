@@ -1325,7 +1325,7 @@ it('switches to the matching existing user when the master provider email alread
     )->toBeTrue();
 });
 
-it('removes a broken microsoft connection and redirects back to login with a reconnect hint', function (): void {
+it('preserves broken microsoft connections and redirects back to login with a reconnect hint', function (): void {
     app(SettingsRepository::class)->set('auth', 'social_master_provider', 'microsoft', 'text', false);
 
     $user = FakeUser::query()->create([
@@ -1394,5 +1394,5 @@ it('removes a broken microsoft connection and redirects back to login with a rec
             SocialAccount::query()
                 ->where('provider', 'microsoft')
                 ->count(),
-        )->toBe(0);
+        )->toBe(1001);
 });

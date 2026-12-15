@@ -45,21 +45,28 @@ class SettingsRepository
         return $this->cache->remember(
             $this->cacheKey('public', null, $this->resolveLocale()),
             now()->addMinutes(30),
-            function (): array {
-                $groups = $this->groups();
-                $public = [];
-
-                foreach ($groups as $group) {
-                    $values = $this->resolveGroupValues($group, $this->resolveLocale(), publicOnly: true);
-
-                    if ($values !== []) {
-                        $public[$group] = $values;
-                    }
-                }
-
-                return $public;
-            },
+            fn (): array => $this->publicUncached(),
         );
+    }
+
+    /**
+     * Read public values from the active database without a previously resolved cache store.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function publicUncached(): array
+    {
+        $public = [];
+
+        foreach ($this->groups() as $group) {
+            $values = $this->resolveGroupValues($group, $this->resolveLocale(), publicOnly: true);
+
+            if ($values !== []) {
+                $public[$group] = $values;
+            }
+        }
+
+        return $public;
     }
 
     public function set(
@@ -287,6 +294,10 @@ class SettingsRepository
         foreach ([null, $this->resolveLocale(), (string) config('core-panel.i18n.default_locale', 'de'), (string) config('core-panel.i18n.fallback_locale', 'en')] as $locale) {
             $this->cache->forget($this->cacheKey('group', $group, $locale));
             $this->cache->forget($this->cacheKey('public', null, $locale));
+        }
+
+        if ($group === 'general') {
+            event(new BrandingChanged);
         }
     }
 }

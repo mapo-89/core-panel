@@ -555,7 +555,9 @@ function criticalVersionedUpdateScaffoldPaths(): array
     return [
         '.env.example',
         'bootstrap/app.php',
+        'app/Http/Middleware/HandleInertiaRequests.php',
         'config/database.php',
+        'config/horizon.php',
         'config/l5-swagger.php',
         'config/services.php',
         'resources/js/components/AppIcon.vue',
@@ -3550,6 +3552,8 @@ YAML,
     $manifest = json_decode((string) file_get_contents($basePath.'/storage/app/core-panel/scaffolds.json'), true, 512, JSON_THROW_ON_ERROR);
 
     $automaticUpdateEnvironmentMappings = [
+        'HORIZON_FAIR_WORKER: ${HORIZON_FAIR_WORKER:-false}',
+        'HORIZON_SNAPSHOT_MINUTE_OFFSET: ${HORIZON_SNAPSHOT_MINUTE_OFFSET:-0}',
         'SYSTEM_UPDATES_AUTOMATIC_GRACE_MINUTES: ${SYSTEM_UPDATES_AUTOMATIC_GRACE_MINUTES:-15}',
         'SYSTEM_UPDATES_AUTOMATIC_INTERVAL: ${SYSTEM_UPDATES_AUTOMATIC_INTERVAL:-daily}',
         'SYSTEM_UPDATES_AUTOMATIC_MAINTENANCE_WINDOW_ENABLED: ${SYSTEM_UPDATES_AUTOMATIC_MAINTENANCE_WINDOW_ENABLED:-true}',
@@ -4365,6 +4369,136 @@ it('refreshes managed PWA manifests and configuration to the versioned icon URL'
     foreach ($paths as $relativePath) {
         expect(file_get_contents($basePath.'/'.$relativePath))->toContain($expected);
     }
+});
+
+it('updates recognized legacy performance scaffolds but leaves untracked host customizations alone', function (): void {
+    $legacy = [
+        'app/Http/Middleware/HandleInertiaRequests.php' => <<<'LEGACY'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Middleware;
+
+use CorePanel\Support\Inertia\CorePanelSharedProps;
+use Illuminate\Http\Request;
+use Inertia\Middleware;
+
+class HandleInertiaRequests extends Middleware
+{
+    protected $rootView = 'core-panel::app';
+
+    public function __construct(private readonly CorePanelSharedProps $corePanelProps) {}
+
+    public function version(Request $request): ?string
+    {
+        return null;
+    }
+
+    /** @return array<string, mixed> */
+    public function share(Request $request): array
+    {
+        return array_replace_recursive(
+            parent::share($request),
+            $this->corePanelProps->forRequest($request),
+            $this->hostSharedProps($request),
+        );
+    }
+
+    /** @return array<string, mixed> */
+    protected function hostSharedProps(Request $request): array
+    {
+        return [];
+    }
+}
+LEGACY,
+        'config/horizon.php' => <<<'LEGACY'
+<?php
+
+declare(strict_types=1);
+
+return [
+    'domain' => env('HORIZON_DOMAIN'),
+    'path' => env('HORIZON_PATH', 'horizon'),
+    'use' => 'default',
+    'prefix' => env('HORIZON_PREFIX', 'core_panel_horizon:'),
+    'middleware' => ['web'],
+    'waits' => [
+        'redis:default' => 60,
+        'redis:exports' => 120,
+        'redis:imports' => 120,
+        'redis:mail' => 60,
+        'redis:media' => 120,
+    ],
+    'trim' => [
+        'recent' => 60,
+        'pending' => 60,
+        'completed' => 60,
+        'recent_failed' => 10080,
+        'failed' => 10080,
+        'monitored' => 10080,
+    ],
+    'silenced' => [],
+    'metrics' => [
+        'trim_snapshots' => [
+            'job' => 24,
+            'queue' => 24,
+        ],
+    ],
+    'defaults' => [
+        'supervisor-1' => [
+            'connection' => 'redis',
+            'queue' => ['default', 'mail', 'imports', 'exports', 'media'],
+            'balance' => 'auto',
+            'autoScalingStrategy' => 'time',
+            'balanceCooldown' => 3,
+            'balanceMaxShift' => 1,
+            'maxProcesses' => 5,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 256,
+            'minProcesses' => 1,
+            'tries' => 3,
+            'timeout' => 60,
+            'nice' => 0,
+        ],
+    ],
+    'environments' => [
+        'production' => [
+            'supervisor-1' => [
+                'maxProcesses' => 10,
+                'balanceMaxShift' => 1,
+                'balanceCooldown' => 3,
+            ],
+        ],
+        'local' => [
+            'supervisor-1' => [
+                'maxProcesses' => 2,
+            ],
+        ],
+    ],
+];
+LEGACY,
+    ];
+    $basePath = makePublishBasePath('legacy-performance-scaffolds');
+    $customPath = makePublishBasePath('custom-performance-scaffolds');
+    foreach ($legacy as $relativePath => $content) {
+        $target = $basePath.'/'.$relativePath;
+        $custom = $customPath.'/'.$relativePath;
+        mkdir(dirname($target), 0777, true);
+        mkdir(dirname($custom), 0777, true);
+        file_put_contents($target, $content."\n");
+        file_put_contents($custom, $content."\n// Host customization\n");
+    }
+    $this->artisan('core-panel:update', ['--base-path' => $basePath])->assertExitCode(0);
+    $this->artisan('core-panel:update', ['--base-path' => $customPath])->assertExitCode(0);
+    foreach ($legacy as $relativePath => $content) {
+        expect(file_get_contents($basePath.'/'.$relativePath))->toBe(file_get_contents(__DIR__.'/../../stubs/'.$relativePath))
+            ->and(glob($basePath.'/.core-panel-backups/*/'.$relativePath))->not->toBeEmpty()
+            ->and(file_get_contents($customPath.'/'.$relativePath))->toBe($content."\n// Host customization\n");
+    }
+    $manifest = json_decode((string) file_get_contents($basePath.'/storage/app/core-panel/scaffolds.json'), true, flags: JSON_THROW_ON_ERROR);
+    expect($manifest['files'])->toHaveKeys(array_keys($legacy));
 });
 
 it('keeps the existing PostgreSQL image on managed scaffold updates', function (string $image): void {

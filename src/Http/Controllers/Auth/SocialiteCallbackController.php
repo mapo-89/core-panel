@@ -78,26 +78,18 @@ final class SocialiteCallbackController extends Controller
 
         $intent = (string) $request->session()->pull('page-auth.socialite.intent', 'login');
 
-        if ($intent === 'link' && $request->user() !== null) {
-            if ($this->providers->isMasterProvider($provider, true)) {
-                return $this->linkMasterProviderAccount($request, $provider, $providerUser);
-            }
-
-            return $this->linkAccount($request, $provider, $providerUser);
-        }
-
-        if ($this->providers->isMasterProvider($provider, true)) {
-            try {
-                return $this->startMasterProviderLogin($request, $provider, $providerUser);
-            } catch (DecryptException $exception) {
-                return $this->handleBrokenMicrosoftConnectionDuringAuthentication($request, $provider, $exception);
-            }
-        }
-
         try {
-            return $this->loginWithSocialAccount($request, $provider, $providerUser);
+            if ($intent === 'link' && $request->user() !== null) {
+                return $this->providers->isMasterProvider($provider, true)
+                    ? $this->linkMasterProviderAccount($request, $provider, $providerUser)
+                    : $this->linkAccount($request, $provider, $providerUser);
+            }
+
+            return $this->providers->isMasterProvider($provider, true)
+                ? $this->startMasterProviderLogin($request, $provider, $providerUser)
+                : $this->loginWithSocialAccount($request, $provider, $providerUser);
         } catch (DecryptException $exception) {
-            return $this->handleBrokenMicrosoftConnectionDuringAuthentication($request, $provider, $exception);
+            return $this->handleBrokenMicrosoftConnectionDuringAuthentication($provider, $exception, $intent === 'link' && $request->user() !== null);
         }
     }
 
@@ -1189,20 +1181,16 @@ final class SocialiteCallbackController extends Controller
         }
 
         try {
-            if ($replaceExistingAvatar && method_exists($user, 'clearMediaCollection')) {
-                $user->clearMediaCollection('avatars');
+            $properties = [
+                'source' => 'socialite-avatar',
+                'social_avatar_fingerprint' => $this->normalizeAvatarFingerprint($providerAvatarUrl),
+                'social_provider' => $provider,
+            ];
+            if ($replaceExistingAvatar) {
+                $this->media->replaceCollectionFromUrl($user, $providerAvatarUrl, 'avatars', customProperties: $properties);
+            } else {
+                $this->media->importAvatarIfMissing($user, $providerAvatarUrl, $properties);
             }
-
-            $this->media->uploadFromUrlWithProperties(
-                $user,
-                $providerAvatarUrl,
-                'avatars',
-                customProperties: [
-                    'source' => 'socialite-avatar',
-                    'social_avatar_fingerprint' => $this->normalizeAvatarFingerprint($providerAvatarUrl),
-                    'social_provider' => $provider,
-                ],
-            );
 
             return true;
         } catch (Throwable $exception) {
@@ -1271,46 +1259,22 @@ final class SocialiteCallbackController extends Controller
     }
 
     private function handleBrokenMicrosoftConnectionDuringAuthentication(
-        Request $request,
         string $provider,
         DecryptException $exception,
+        bool $linking,
     ): RedirectResponse {
-        if ($provider === 'microsoft') {
-            $this->purgeBrokenMicrosoftAccounts();
-
-            Log::warning('Microsoft sign-in failed because a stored social account token could not be decrypted.', [
-                'message' => $exception->getMessage(),
-            ]);
-
-            return $this->redirectToLogin()
-                ->withErrors([
-                    'socialite' => __('core-panel::page-settings.microsoft_reconnect_required'),
-                ]);
+        if ($provider !== 'microsoft') {
+            throw $exception;
         }
 
-        throw $exception;
-    }
+        Log::warning('Microsoft sign-in failed because a stored social account token could not be decrypted.', [
+            'message' => $exception->getMessage(),
+        ]);
 
-    private function purgeBrokenMicrosoftAccounts(): void
-    {
-        SocialAccount::query()
-            ->where('provider', 'microsoft')
-            ->lazyById(column: 'id')
-            ->each(function (SocialAccount $account): void {
-                try {
-                    $account->getAttribute('token_encrypted');
-                    $account->getAttribute('refresh_token_encrypted');
-                } catch (DecryptException $exception) {
-                    $deleted = $account->delete();
-
-                    Log::warning('Broken Microsoft social account was removed during social login cleanup.', [
-                        'deleted' => $deleted,
-                        'social_account_id' => (string) $account->getKey(),
-                        'user_id' => (string) $account->getAttribute('user_id'),
-                        'message' => $exception->getMessage(),
-                    ]);
-                }
-            });
+        return ($linking ? $this->redirectToConnections() : $this->redirectToLogin())
+            ->withErrors([
+                'socialite' => __('core-panel::page-settings.microsoft_reconnect_required'),
+            ]);
     }
 
     private function tenantAwareRouteName(string $routeName): string

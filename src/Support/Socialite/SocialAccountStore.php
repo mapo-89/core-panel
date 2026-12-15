@@ -6,6 +6,7 @@ namespace CorePanel\Support\Socialite;
 
 use CorePanel\Models\SocialAccount;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Stringable;
@@ -117,6 +118,27 @@ class SocialAccountStore
         if (! $account->wasRecentlyCreated) {
             if ($account->getAttribute('user_id') !== (string) $user->getKey() && ! array_key_exists('refresh_token_encrypted', $values)) {
                 $values['refresh_token_encrypted'] = null;
+            }
+
+            if ($provider === 'microsoft') {
+                $original = $account->getAttributes();
+                $unreadable = [];
+                foreach (['token_encrypted', 'refresh_token_encrypted'] as $field) {
+                    try {
+                        $account->getAttribute($field);
+                    } catch (DecryptException) {
+                        $unreadable[] = $field;
+                        $values[$field] ??= null;
+                        unset($original[$field]);
+                    }
+                }
+
+                if ($unreadable !== []) {
+                    // An unreadable encrypted original cannot participate in Eloquent's
+                    // dirty comparison. Omitting it forces the replacement (including null)
+                    // to be written without mutating the persisted account beforehand.
+                    $account->setRawAttributes($original, true);
+                }
             }
 
             $account->fill($values)->save();
