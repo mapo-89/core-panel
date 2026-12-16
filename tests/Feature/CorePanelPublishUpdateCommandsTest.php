@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use CorePanel\Support\Publishing\CorePanelPublisher;
+use CorePanel\Support\Publishing\VendorFirstAssetMigrator;
 use Illuminate\Support\Facades\Process;
 
 function makePublishBasePath(string $suffix): string
@@ -853,6 +855,21 @@ it('publishes a single config tag', function (): void {
     expect(file_exists($basePath.'/config/core-panel.php'))->toBeTrue()
         ->and(file_exists($basePath.'/config/core-panel-access.php'))->toBeTrue()
         ->and(readManifest($basePath))->toContain('core-panel-config');
+
+    $target = $basePath.'/config/core-panel.php';
+    $localContents = file_get_contents($target)."\n// local override\n";
+    file_put_contents($target, $localContents);
+
+    $publisher = app(CorePanelPublisher::class);
+    $dryRun = $publisher->publish(['core-panel-config'], force: true, dryRun: true, basePath: $basePath);
+
+    expect($dryRun['backupsCreated'])->toBeFalse()
+        ->and(file_get_contents($target))->toBe($localContents)
+        ->and(glob($basePath.'/.core-panel-backups/*/config/core-panel.php'))->toBe([]);
+
+    $result = $publisher->publish(['core-panel-config'], force: true, basePath: $basePath);
+
+    expect($result['backupsCreated'])->toBeTrue();
 });
 
 it('publishes the theme tag', function (): void {
@@ -1147,11 +1164,16 @@ it('backs up locally modified published frontend overlays before migrating them 
     $target = $basePath.'/resources/js/components/FormBuilder/FormRenderer.vue';
     file_put_contents($target, (string) file_get_contents($target)."\n<!-- local override -->\n");
 
-    $this->artisan('core-panel:update', [
-        '--vendor-first' => true,
-        '--force' => true,
-        '--base-path' => $basePath,
-    ])->assertExitCode(0);
+    $migrator = app(VendorFirstAssetMigrator::class);
+    $dryRun = $migrator->migrate(['core-panel-components'], force: true, dryRun: true, basePath: $basePath);
+
+    expect($dryRun['backupsCreated'])->toBeFalse()
+        ->and(file_exists($target))->toBeTrue()
+        ->and(glob($basePath.'/.core-panel-backups/*/resources/js/components/FormBuilder/FormRenderer.vue'))->toBe([]);
+
+    $result = $migrator->migrate(['core-panel-components'], force: true, basePath: $basePath);
+
+    expect($result['backupsCreated'])->toBeTrue();
 
     $backups = glob($basePath.'/.core-panel-backups/*/resources/js/components/FormBuilder/FormRenderer.vue');
 

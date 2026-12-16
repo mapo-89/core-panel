@@ -325,7 +325,7 @@ final readonly class CorePanelPublisher
         return [
             'changes' => $changes,
             'manifestPath' => $this->manifest->path($root),
-            'backupsCreated' => $backupsCreated && ! $dryRun,
+            'backupsCreated' => $backupsCreated,
             'themeMigrationHint' => $themeMigrationHint,
         ];
     }
