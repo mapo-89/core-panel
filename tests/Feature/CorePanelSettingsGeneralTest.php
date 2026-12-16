@@ -8,9 +8,11 @@ use CorePanel\Models\Setting;
 use CorePanel\Support\Settings\SettingsRepository;
 use CorePanel\Support\Settings\SettingsSchema;
 use CorePanel\Tests\FakeUser;
+use EragLaravelPwa\Services\PWAService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Inertia\ServiceProvider;
 
 beforeEach(function (): void {
     if (! corePanelTestbenchDatabaseAvailable()) {
@@ -480,4 +482,82 @@ it('shares the active language selection with Inertia after applying runtime set
         'supported' => ['de'],
         'labels' => ['de' => 'Deutsch'],
     ]);
+});
+
+it('uses the stored web app install button setting only during the current request', function (bool $hostValue, ?bool $storedValue, bool $expected): void {
+    config()->set('pwa.install-button', $hostValue);
+    $settings = app(SettingsRepository::class);
+
+    if ($storedValue !== null) {
+        $settings->set('general', 'pwa_install_button', $storedValue, 'boolean', true);
+    }
+
+    expect(data_get(SettingsSchema::group('general'), 'fields.pwa_install_button.default'))->toBe($hostValue);
+
+    $middleware = new ApplyCorePanelRuntimeSettings($settings);
+    $response = $middleware->handle(Request::create('/login', 'GET'), static function () use ($expected) {
+        expect(config('pwa.install-button'))->toBe($expected);
+
+        $pwa = new PWAService;
+
+        return response($pwa->HeadTag().$pwa->RegisterServiceWorkerScript());
+    });
+
+    $html = $response->getContent();
+    expect($html)->toContain('rel="manifest"', 'navigator.serviceWorker.register');
+    if ($expected) {
+        expect($html)->toContain('id="install-button"', 'id="install-prompt"', 'beforeinstallprompt');
+    } else {
+        expect($html)->not->toContain('id="install-button"', 'id="install-prompt"', 'beforeinstallprompt');
+    }
+
+    expect(config('pwa.install-button'))->toBe($hostValue);
+    expect(fn () => $middleware->handle(Request::create('/login', 'GET'), static function () {
+        throw new RuntimeException('Rendering failed');
+    }))->toThrow(RuntimeException::class, 'Rendering failed');
+    expect(config('pwa.install-button'))->toBe($hostValue);
+})->with([
+    'enabled by host default' => [true, null, true],
+    'disabled by host default' => [false, null, false],
+    'disable via UI' => [true, false, false],
+    'enable via UI' => [false, true, true],
+]);
+
+it('persists the install button switch and reloads the Inertia document only when it changes', function (): void {
+    app()->register(ServiceProvider::class);
+    config()->set('pwa.install-button', true);
+    $user = FakeUser::query()->create([
+        'email' => 'settings-pwa@example.test',
+        'first_name' => 'Settings',
+        'last_name' => 'Manager',
+        'password' => Hash::make('secret-password'),
+    ]);
+    $url = route('core-panel.settings.update', ['group' => 'general']);
+    $target = route('core-panel.settings.index', ['tab' => 'general']);
+    $values = [
+        'app_name' => ['value' => 'CorePanel'],
+        'app_subtitle' => ['value' => 'Test'],
+        'timezone' => ['value' => 'UTC'],
+    ];
+    $this->actingAs($user)->put($url, ['values' => [...$values, 'pwa_install_button' => ['value' => false]]], ['X-Inertia' => 'true'])
+        ->assertStatus(409)
+        ->assertHeader('X-Inertia-Location', $target)
+        ->assertSessionHas('status', trans('core-panel::settings.messages.saved'));
+
+    $settings = app(SettingsRepository::class);
+    expect($settings->get('general', 'pwa_install_button'))->toBeFalse()
+        ->and($settings->public()['general']['pwa_install_button'])->toBeFalse();
+
+    $this->put($url, ['values' => [...$values, 'pwa_install_button' => ['value' => false]]], ['X-Inertia' => 'true'])
+        ->assertRedirect($target);
+    $this->put($url, ['values' => $values])->assertRedirect($target);
+    expect($settings->get('general', 'pwa_install_button'))->toBeFalse();
+
+    $this->put($url, ['values' => [...$values, 'pwa_install_button' => ['value' => 'invalid']]])
+        ->assertSessionHasErrors('values.pwa_install_button.value');
+    expect($settings->get('general', 'pwa_install_button'))->toBeFalse();
+
+    $this->put($url, ['values' => [...$values, 'pwa_install_button' => ['value' => true]]], ['X-Inertia' => 'true'])
+        ->assertStatus(409)->assertHeader('X-Inertia-Location', $target);
+    expect($settings->get('general', 'pwa_install_button'))->toBeTrue();
 });

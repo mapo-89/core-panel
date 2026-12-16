@@ -6,6 +6,7 @@ namespace CorePanel\Http\Controllers\Developer;
 
 use CorePanel\Support\Developer\RouteCatalog;
 use CorePanel\Support\Permissions\PermissionService;
+use CorePanel\Support\TableBuilder\PageSize;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Inertia\Inertia;
@@ -58,10 +59,12 @@ final class DeveloperController extends Controller
      */
     private function buildRouteTab(Request $request, array $section): array
     {
-        $page = max(1, (int) $request->integer('page', 1));
-        $perPage = max(10, min(100, (int) $request->integer('per_page', 15)));
+        $size = $request->query('per_page');
+        $showAll = PageSize::isAll($size);
+        $page = $showAll ? 1 : max(1, (int) $request->integer('page', 1));
         $rows = $section['rows'];
         $total = $section['total'];
+        $perPage = $showAll ? max(1, $total) : max(10, PageSize::resolve($size, 10));
         $offset = ($page - 1) * $perPage;
         $paginated = array_slice($rows, $offset, $perPage);
         $lastPage = max(1, (int) ceil($total / $perPage));
@@ -89,6 +92,8 @@ final class DeveloperController extends Controller
                 'data' => $paginated,
                 'lastPage' => $lastPage,
                 'perPage' => $perPage,
+                'canShowAll' => true,
+                'showAll' => $showAll,
                 'total' => $total,
             ],
         ];

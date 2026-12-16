@@ -284,6 +284,14 @@ it('pages submissions and streams csv rows containing fields from different sche
         ->assertJsonPath('props.pagination.total', 12)
         ->assertJsonCount(2, 'props.submissions');
 
+    $this->actingAs($user)->get(route('core-panel.forms.submissions.index', ['form' => $form->getKey(), 'page' => 2, 'per_page' => 'all']), [
+        'X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest',
+    ])->assertOk()
+        ->assertJsonPath('props.pagination.currentPage', 1)
+        ->assertJsonPath('props.pagination.showAll', true)
+        ->assertJsonPath('props.pagination.perPage', 12)
+        ->assertJsonCount(12, 'props.submissions');
+
     $export = app(ExportFormSubmissionsAction::class)->stream($form);
     expect($export['headers'])->toContain('previous', 'current')
         ->and($export['rows'])->toBeInstanceOf(LazyCollection::class)

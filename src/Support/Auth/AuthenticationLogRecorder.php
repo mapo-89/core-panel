@@ -97,6 +97,24 @@ final class AuthenticationLogRecorder
         }
 
         $request = request();
+        if (! LoginEventContext::claim($request, $event, 'audit')) {
+            return;
+        }
+        $sessionId = $request->hasSession() ? $request->session()->getId() : null;
+        if (is_string($sessionId) && $sessionId !== '' && AuthenticationLog::query()
+            ->where('login_successful', true)
+            ->whereNull('logout_at')
+            ->where('guard', $event->guard)
+            ->where('user_id', (string) $event->user->getAuthIdentifier())
+            ->where('session_id', $sessionId)
+            ->exists()) {
+            return;
+        }
+
+        $properties = $this->authenticationProperties($request, ['remember' => $event->remember]);
+        if (LoginEventContext::isRememberRestoration($event)) {
+            $properties['auth_method'] = 'remember';
+        }
 
         AuthenticationLog::query()->create([
             'browser' => $this->resolveBrowser($request),
@@ -109,10 +127,8 @@ final class AuthenticationLogRecorder
             'login_at' => now(),
             'login_successful' => true,
             'platform' => $this->resolvePlatform($request),
-            'properties' => $this->authenticationProperties($request, [
-                'remember' => $event->remember,
-            ]),
-            'session_id' => $request->hasSession() ? $request->session()->getId() : null,
+            'properties' => $properties,
+            'session_id' => $sessionId,
             'user_id' => (string) $event->user->getAuthIdentifier(),
         ]);
     }

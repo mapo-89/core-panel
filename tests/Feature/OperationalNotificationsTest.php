@@ -5,6 +5,7 @@ declare(strict_types=1);
 use CorePanel\Jobs\SendOperationalNotification;
 use CorePanel\Models\NotificationDelivery;
 use CorePanel\Models\Setting;
+use CorePanel\Support\Inertia\CorePanelSharedProps;
 use CorePanel\Support\Notifications\NotificationSettings;
 use CorePanel\Support\Notifications\OperationalMailNotification;
 use CorePanel\Support\Notifications\OperationsNotifier;
@@ -152,10 +153,69 @@ it('queues a test only for the requested saved channel', function (): void {
     Gate::before(fn () => true);
     $user = FakeUser::query()->create(['email' => 'test-notifications@example.test', 'first_name' => 'Admin', 'last_name' => 'Test', 'password' => 'secret']);
     app(NotificationSettings::class)->save(operationalNotificationValues());
-    $this->actingAs($user)->from(route('core-panel.settings.index', ['tab' => 'notifications']))
+    $response = $this->actingAs($user)->from(route('core-panel.settings.index', ['tab' => 'notifications']))
         ->post(route('core-panel.settings.notifications.test', 'mail'))->assertRedirect();
-    expect(NotificationDelivery::count())->toBe(1)->and(NotificationDelivery::first()->channel)->toBe('mail');
+    $delivery = NotificationDelivery::query()->sole();
+    expect($delivery->channel)->toBe('mail');
+    $response->assertSessionHas('notificationTest', ['id' => (string) $delivery->getKey(), 'channel' => 'mail']);
+    $shared = app(CorePanelSharedProps::class)->forRequest(request());
+    expect($shared['flash']['notificationTest']())->toBe(['id' => (string) $delivery->getKey(), 'channel' => 'mail']);
     Queue::assertPushed(SendOperationalNotification::class, 1);
+
+    $this->get(route('core-panel.settings.index', ['tab' => 'notifications']), ['X-Inertia' => 'true'])
+        ->assertOk()
+        ->assertJsonPath('props.notificationDeliveries.0.id', (string) $delivery->getKey());
+
+    $second = $this->from(route('core-panel.settings.index', ['tab' => 'notifications']))
+        ->post(route('core-panel.settings.notifications.test', 'mail'))->assertRedirect();
+    $secondDelivery = NotificationDelivery::query()->whereKeyNot($delivery->getKey())->sole();
+    $second->assertSessionHas('notificationTest', ['id' => (string) $secondDelivery->getKey(), 'channel' => 'mail']);
+    expect($secondDelivery->getKey())->not->toBe($delivery->getKey());
+});
+
+it('tracks a test independently of session contents and the recent history', function (): void {
+    Gate::before(fn () => true);
+    $user = FakeUser::query()->create(['email' => 'test-status@example.test', 'first_name' => 'Admin', 'last_name' => 'Test', 'password' => 'secret']);
+    app(NotificationSettings::class)->save(operationalNotificationValues());
+    $settingsUrl = route('core-panel.settings.index', ['tab' => 'notifications']);
+    $this->withSession([]);
+    $cookieName = (string) config('session.cookie');
+    $this->withCredentials()->withCookie($cookieName, session()->getId());
+    $response = $this->actingAs($user)->postJson(route('core-panel.settings.notifications.test', 'mail'))
+        ->assertAccepted()
+        ->assertJsonPath('channel', 'mail')
+        ->assertJsonMissingPath('payload');
+    $delivery = NotificationDelivery::query()->sole();
+    $id = (string) $delivery->getKey();
+    $response->assertJsonPath('id', $id);
+    $statusUrl = route('profile.notification-test-status', ['delivery' => $id]);
+    $delivery->update(['created_at' => now()->subMinute()]);
+
+    foreach (range(1, 10) as $index) {
+        expect(app(OperationsNotifier::class)->send("newer-$index", 'Later delivery', 'Not the test', channel: 'gotify'))->toBe(1);
+    }
+    $history = $this->get($settingsUrl, ['X-Inertia' => 'true'])
+        ->assertOk()
+        ->assertJsonCount(10, 'props.notificationDeliveries');
+    expect(array_column($history->json('props.notificationDeliveries'), 'id'))->not->toContain($id);
+
+    // Replacing the session attributes leaves the same session ID and test owner.
+    session()->flush();
+    $this->getJson($statusUrl)->assertOk()->assertJsonPath('status', 'queued');
+    $delivery->update(['status' => 'sent', 'sent_at' => now()]);
+    $this->getJson($statusUrl)
+        ->assertOk()
+        ->assertJsonPath('id', $id)
+        ->assertJsonPath('status', 'sent')
+        ->assertJsonMissingPath('payload');
+    $otherDelivery = NotificationDelivery::query()->whereKeyNot($id)->firstOrFail();
+    $this->getJson(route('profile.notification-test-status', ['delivery' => $otherDelivery->getKey()]))->assertNotFound();
+
+    $otherUser = FakeUser::query()->create(['email' => 'other-test-status@example.test', 'first_name' => 'Other', 'last_name' => 'Admin', 'password' => 'secret']);
+    $this->actingAs($otherUser)->getJson($statusUrl)->assertNotFound();
+
+    session()->regenerate();
+    $this->withCookie($cookieName, session()->getId())->actingAs($user)->getJson($statusUrl)->assertNotFound();
 });
 
 it('does not flash a submitted token into the session after validation errors', function (): void {

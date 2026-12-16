@@ -187,7 +187,7 @@ export type ActivityLogRecord = {
 export type AuthenticationLogRecord = {
     authMethod: string
     authenticationResult:
-        'expired' | 'failed' | 'logout' | 'revoked' | 'successful'
+        'expired' | 'failed' | 'logout' | 'restored' | 'revoked' | 'successful'
     browser: string | null
     deviceName: string | null
     deviceType: string | null
@@ -342,6 +342,7 @@ export interface NotificationDeliveryRecord {
     channel: string
     status: string
     created_at: string
+    sent_at?: string | null
     last_error: string | null
 }
 

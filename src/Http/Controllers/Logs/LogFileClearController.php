@@ -36,6 +36,6 @@ class LogFileClearController extends Controller
 
         $this->manager->clear($file);
 
-        return back(status: 303);
+        return back(status: 303)->with('success', __('page-log-files.file_cleared', ['name' => $file->name]));
     }
 }

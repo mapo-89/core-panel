@@ -15,6 +15,7 @@ return [
     ],
     'active' => 'Active',
     'all_levels' => 'All levels',
+    'all_limit' => 'Up to :count entries can be shown at once. Use the pages or narrow the results with filters.',
     'channel' => 'Channel',
     'channels' => [
         'daily' => 'Daily',
@@ -32,6 +33,8 @@ return [
     'entry_copied' => 'Log entry copied.',
     'entries_empty' => 'No log entries match the current filters.',
     'entries_title' => 'Log entries',
+    'file_cleared' => 'Log file :name was emptied.',
+    'file_deleted' => 'Log file :name was deleted.',
     'files_title' => 'Log files',
     'filters' => [
         'channel' => 'Channel',

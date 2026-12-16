@@ -398,7 +398,7 @@ function setUiFieldValue(key: string, value: SettingFormValue): void {
 
             <div class="cp-section__body grid gap-6 lg:gap-7">
                 <section
-                    class="grid gap-4 rounded-[var(--cp-radius-lg)] border border-[var(--cp-surface-border)] bg-[color:color-mix(in_srgb,var(--cp-surface-panel)_96%,transparent)] p-4"
+                    class="grid gap-4 rounded-[var(--cp-radius-md)] border border-[var(--cp-surface-border)] bg-[var(--cp-surface-panel)] p-4"
                 >
                     <div>
                         <div class="grid gap-1">
@@ -464,7 +464,7 @@ function setUiFieldValue(key: string, value: SettingFormValue): void {
                 </section>
 
                 <section
-                    class="grid gap-4 rounded-[var(--cp-radius-lg)] border border-[var(--cp-surface-border)] bg-[color:color-mix(in_srgb,var(--cp-surface-panel)_96%,transparent)] p-4"
+                    class="grid gap-4 rounded-[var(--cp-radius-md)] border border-[var(--cp-surface-border)] bg-[var(--cp-surface-panel)] p-4"
                 >
                     <div class="grid gap-1">
                         <h3
@@ -682,7 +682,7 @@ function setUiFieldValue(key: string, value: SettingFormValue): void {
                 </section>
 
                 <section
-                    class="grid gap-4 rounded-[var(--cp-radius-lg)] border border-[var(--cp-surface-border)] bg-[color:color-mix(in_srgb,var(--cp-surface-panel)_96%,transparent)] p-4"
+                    class="grid gap-4 rounded-[var(--cp-radius-md)] border border-[var(--cp-surface-border)] bg-[var(--cp-surface-panel)] p-4"
                     :style="componentPreviewStyle"
                 >
                     <div class="mb-3 flex items-center justify-between gap-3">
@@ -819,7 +819,7 @@ function setUiFieldValue(key: string, value: SettingFormValue): void {
                 <div class="grid gap-6 xl:grid-cols-2 2xl:grid-cols-4">
                     <section
                         v-if="uiFieldMap.show_app_footer"
-                        class="grid gap-3 rounded-[var(--cp-radius-lg)] border border-[var(--cp-surface-border)] bg-[color:color-mix(in_srgb,var(--cp-surface-panel)_96%,transparent)] p-4"
+                        class="grid gap-3 rounded-[var(--cp-radius-md)] border border-[var(--cp-surface-border)] bg-[var(--cp-surface-panel)] p-4"
                     >
                         <div class="grid gap-1">
                             <label
@@ -869,7 +869,7 @@ function setUiFieldValue(key: string, value: SettingFormValue): void {
 
                     <section
                         v-if="uiFieldMap.layout_density"
-                        class="grid gap-3 rounded-[var(--cp-radius-lg)] border border-[var(--cp-surface-border)] bg-[color:color-mix(in_srgb,var(--cp-surface-panel)_96%,transparent)] p-4"
+                        class="grid gap-3 rounded-[var(--cp-radius-md)] border border-[var(--cp-surface-border)] bg-[var(--cp-surface-panel)] p-4"
                     >
                         <div class="grid gap-1">
                             <label
@@ -913,7 +913,7 @@ function setUiFieldValue(key: string, value: SettingFormValue): void {
 
                     <section
                         v-if="uiFieldMap.radius_token"
-                        class="grid gap-3 rounded-[var(--cp-radius-lg)] border border-[var(--cp-surface-border)] bg-[color:color-mix(in_srgb,var(--cp-surface-panel)_96%,transparent)] p-4"
+                        class="grid gap-3 rounded-[var(--cp-radius-md)] border border-[var(--cp-surface-border)] bg-[var(--cp-surface-panel)] p-4"
                     >
                         <div class="grid gap-1">
                             <label

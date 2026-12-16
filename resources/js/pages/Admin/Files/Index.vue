@@ -5,6 +5,8 @@ import type { FileUploadUploaderEvent } from 'primevue/fileupload'
 import { trans } from 'laravel-vue-i18n'
 
 import AppIcon from '@core-panel/components/AppIcon.vue'
+import TablePagination from '@core-panel/components/TableBuilder/TablePagination.vue'
+import type { DataTablePageSize } from '@core-panel/components/TableBuilder/types'
 import ConfirmActionDialog from '@core-panel/components/Dialogs/ConfirmActionDialog.vue'
 import fileRoutes from '@/routes/core-panel/files'
 import AppLayout from '@core-panel/layouts/AppLayout.vue'
@@ -16,6 +18,8 @@ const props = defineProps<{
         data: FileRecord[]
         current_page: number
         per_page: number
+        showAll?: boolean
+        canShowAll?: boolean
         total: number
     }
     filters: {
@@ -63,12 +67,39 @@ const resultMetaLabel = computed(
         `${currentView.value === 'grid' ? trans('files.view.grid') : trans('files.view.list')} · ${trans('files.summary.total_size')}: ${readableSize(props.summary.totalSize)}`,
 )
 
-function applyFilters(): void {
+const pagination = computed(() => ({
+    page: props.files.current_page,
+    perPage: props.files.per_page,
+    total: props.files.total,
+    showAll: props.files.showAll,
+    canShowAll: props.files.canShowAll,
+    lastPage: Math.max(1, Math.ceil(props.files.total / props.files.per_page)),
+    from:
+        props.files.total === 0
+            ? null
+            : (props.files.current_page - 1) * props.files.per_page + 1,
+    to:
+        props.files.total === 0
+            ? null
+            : Math.min(
+                  props.files.total,
+                  props.files.current_page * props.files.per_page,
+              ),
+}))
+
+function applyFilters(
+    page = 1,
+    perPage: DataTablePageSize = props.files.showAll
+        ? 'all'
+        : props.files.per_page,
+): void {
     loading.value = true
 
     router.get(
         fileRoutes.index.url(),
         {
+            page,
+            per_page: perPage,
             'filter.collection': selectedCollection.value || undefined,
             search: search.value || undefined,
             view: currentView.value,
@@ -490,6 +521,11 @@ function switchView(view: 'grid' | 'list'): void {
                             </template>
                         </Column>
                     </DataTable>
+                    <TablePagination
+                        :pagination="pagination"
+                        :disabled="loading"
+                        @page="applyFilters($event.page + 1, $event.rows)"
+                    />
                 </div>
             </section>
         </div>

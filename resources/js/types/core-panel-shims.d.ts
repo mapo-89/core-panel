@@ -52,9 +52,7 @@ declare module '@core-panel/theme/core-panel' {
     ): CorePanelThemePalette
 
     export function readStoredCorePanelColorMode():
-        | CorePanelColorModePreference
-        | null
-        | undefined
+        CorePanelColorModePreference | null | undefined
 
     export function resolveCorePanelRuntimeTheme(themeName: string): unknown
     export function resolveCorePanelPreviewPalette(
@@ -120,6 +118,7 @@ declare module '@core-panel/components/TableBuilder/types' {
     export type DataTableFilter = {
         [key: string]: unknown
     }
+    export type DataTablePageSize = number | 'all'
     export type DataTablePagination = {
         currentPage?: number
         perPage?: number

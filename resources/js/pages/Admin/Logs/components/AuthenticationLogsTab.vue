@@ -39,6 +39,8 @@ const props = defineProps<{
         data: AuthenticationLogRecord[]
         lastPage: number
         perPage: number
+        showAll?: boolean
+        canShowAll?: boolean
         total: number
     }
     options: {
@@ -199,6 +201,8 @@ function buildPagination(logs: {
     currentPage: number
     lastPage: number
     perPage: number
+    showAll?: boolean
+    canShowAll?: boolean
     total: number
 }): DataTablePagination {
     const from =
@@ -213,6 +217,8 @@ function buildPagination(logs: {
         lastPage: logs.lastPage,
         page: logs.currentPage,
         perPage: logs.perPage,
+        showAll: logs.showAll,
+        canShowAll: logs.canShowAll,
         to,
         total: logs.total,
     }
@@ -259,10 +265,10 @@ function currentSort(): string {
     )
 }
 
-function currentPerPage(): number | undefined {
+function currentPerPage(): number | 'all' | undefined {
     const perPage = currentQuery().get('per_page')
 
-    return perPage ? Number(perPage) : undefined
+    return perPage === 'all' ? 'all' : perPage ? Number(perPage) : undefined
 }
 
 function currentFilterValue(key: string): string {
@@ -414,6 +420,7 @@ async function showDetail(log: AuthenticationLogRecord): Promise<void> {
             :empty-message="$t('page-authentication-logs.empty')"
             :only="['activeTab', 'authenticationTab']"
             :schema="authenticationTableSchema"
+            tab="authentication"
         >
             <template
                 #toolbar-actions="{

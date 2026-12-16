@@ -48,6 +48,50 @@ it('renders the developer area with route tabs and swagger docs for authorized u
         ]);
 });
 
+it('offers all matching web routes even when the catalog exceeds 100 entries', function (): void {
+    foreach (range(1, 105) as $number) {
+        Route::middleware('web')->get("/route-pagination-example/{$number}", static fn (): string => 'ok');
+    }
+
+    $user = FakeUser::query()->create([
+        'email' => 'route-pagination@example.test',
+        'email_verified_at' => now(),
+        'first_name' => 'Dev',
+        'last_name' => 'User',
+        'password' => bcrypt('password'),
+    ]);
+    Role::findOrCreate('super-admin', 'web');
+    Permission::findOrCreate('api-routes.view', 'web');
+    $user->assignRole('super-admin');
+
+    $query = ['tab' => 'web', 'search' => 'route-pagination-example'];
+    $this->actingAs($user)->withHeader('X-Inertia', 'true');
+
+    $this->get(route('core-panel.developer.index', $query))
+        ->assertOk()
+        ->assertJsonPath('props.activeTab', 'web')
+        ->assertJsonPath('props.webTab.routes.canShowAll', true)
+        ->assertJsonPath('props.webTab.routes.showAll', false)
+        ->assertJsonPath('props.webTab.routes.perPage', 10)
+        ->assertJsonCount(10, 'props.webTab.routes.data');
+
+    $this->get(route('core-panel.developer.index', $query + ['per_page' => 'all', 'page' => 3]))
+        ->assertOk()
+        ->assertJsonPath('props.activeTab', 'web')
+        ->assertJsonPath('props.webTab.routes.currentPage', 1)
+        ->assertJsonPath('props.webTab.routes.lastPage', 1)
+        ->assertJsonPath('props.webTab.routes.perPage', 105)
+        ->assertJsonPath('props.webTab.routes.showAll', true)
+        ->assertJsonPath('props.webTab.routes.total', 105)
+        ->assertJsonCount(105, 'props.webTab.routes.data');
+
+    $this->get(route('core-panel.developer.index', $query + ['per_page' => 500]))
+        ->assertOk()
+        ->assertJsonPath('props.webTab.routes.perPage', 100)
+        ->assertJsonPath('props.webTab.routes.showAll', false)
+        ->assertJsonCount(100, 'props.webTab.routes.data');
+});
+
 it('forbids the developer area without developer permissions', function (): void {
     $user = FakeUser::query()->create([
         'email' => 'viewer@example.test',

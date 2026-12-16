@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CorePanel\Http\Controllers;
 
 use CorePanel\Domain\ActivityLog\Actions\ListActivityLogsAction;
+use CorePanel\Support\TableBuilder\PageSize;
 use CorePanel\Support\Users\UserModelManager;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -40,6 +41,7 @@ final class ActivityLogController extends Controller
                 'data' => $items->all(),
                 'lastPage' => $logs->lastPage(),
                 'perPage' => $logs->perPage(),
+                ...PageSize::state($request->query('per_page'), $logs->total()),
                 'total' => $logs->total(),
             ],
             'options' => [

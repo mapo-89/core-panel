@@ -382,7 +382,7 @@ watch(
                 </div>
 
                 <section
-                    class="grid gap-4 rounded-[var(--cp-radius-lg)] border border-[var(--cp-surface-border)] bg-[color:color-mix(in_srgb,var(--cp-surface-panel)_96%,transparent)] p-4"
+                    class="grid gap-4 rounded-[var(--cp-radius-md)] border border-[var(--cp-surface-border)] bg-[var(--cp-surface-panel)] p-4"
                 >
                     <div class="grid gap-1">
                         <h3

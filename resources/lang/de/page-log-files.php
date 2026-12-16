@@ -15,6 +15,7 @@ return [
     ],
     'active' => 'Aktiv',
     'all_levels' => 'Alle Level',
+    'all_limit' => 'Bis zu :count Einträge lassen sich auf einmal anzeigen. Verwende die Seiten oder schränke die Treffer über Filter ein.',
     'channel' => 'Kanal',
     'channels' => [
         'daily' => 'Täglich',
@@ -32,6 +33,8 @@ return [
     'entry_copied' => 'Log-Eintrag kopiert.',
     'entries_empty' => 'Keine Log-Einträge für die aktuellen Filter gefunden.',
     'entries_title' => 'Log-Einträge',
+    'file_cleared' => 'Die Log-Datei :name wurde geleert.',
+    'file_deleted' => 'Die Log-Datei :name wurde gelöscht.',
     'files_title' => 'Log-Dateien',
     'filters' => [
         'channel' => 'Kanal',

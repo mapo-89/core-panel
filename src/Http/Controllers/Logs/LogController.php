@@ -10,6 +10,7 @@ use CorePanel\Support\Auth\AuthenticationLogRecorder;
 use CorePanel\Support\Logs\LogFileData;
 use CorePanel\Support\Logs\LogFileQuery;
 use CorePanel\Support\Permissions\PermissionService;
+use CorePanel\Support\TableBuilder\PageSize;
 use CorePanel\Support\Users\UserModelManager;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -46,16 +47,20 @@ class LogController extends Controller
             ? $requestedTab
             : (string) $availableTabs->first();
 
+        $tableTab = $request->hasAny(['search', 'filter', 'page', 'per_page', 'sort', 'columns'])
+            ? $activeTab
+            : null;
+
         return Inertia::render('Logs/Index', [
             'activeTab' => $activeTab,
             'activityTab' => $availableTabs->contains('activity')
-                ? $this->buildActivityTab($request)
+                ? $this->buildActivityTab($request, $tableTab === 'activity')
                 : null,
             'authenticationTab' => $availableTabs->contains('authentication')
-                ? $this->buildAuthenticationTab($request)
+                ? $this->buildAuthenticationTab($request, $tableTab === 'authentication')
                 : null,
             'logsTab' => $availableTabs->contains('logs')
-                ? $this->buildLogsTab($request)
+                ? $this->buildLogsTab($request, $tableTab === 'logs')
                 : null,
         ]);
     }
@@ -63,9 +68,9 @@ class LogController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function buildActivityTab(Request $request): array
+    private function buildActivityTab(Request $request, bool $usesTableQuery): array
     {
-        $activityRequest = $this->activityRequest($request);
+        $activityRequest = $this->activityRequest($request, $usesTableQuery);
         $logs = $this->listActivityLogs->execute($activityRequest);
         $items = collect($logs->items());
 
@@ -83,6 +88,7 @@ class LogController extends Controller
                 'data' => $items->all(),
                 'lastPage' => $logs->lastPage(),
                 'perPage' => $logs->perPage(),
+                ...PageSize::state($activityRequest->query('per_page'), $logs->total()),
                 'total' => $logs->total(),
             ],
             'options' => [
@@ -117,9 +123,8 @@ class LogController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function buildAuthenticationTab(Request $request): array
+    private function buildAuthenticationTab(Request $request, bool $usesTableQuery): array
     {
-        $usesTableQuery = $this->usesTabTableQuery($request, 'authentication');
         $filters = $usesTableQuery ? $this->tableFilters($request) : [];
         $search = $usesTableQuery
             ? $this->stringFromQuery($request, 'search')
@@ -149,7 +154,8 @@ class LogController extends Controller
                     'currentPage' => 1,
                     'data' => [],
                     'lastPage' => 1,
-                    'perPage' => 15,
+                    'perPage' => 10,
+                    ...PageSize::state($request->query($usesTableQuery ? 'per_page' : 'auth_per_page'), 0),
                     'total' => 0,
                 ],
                 'options' => [
@@ -201,9 +207,16 @@ class LogController extends Controller
             'revoked' => $query
                 ->where('login_successful', true)
                 ->whereIn('properties->logout_reason', ['revoked', 'revoked_other_sessions']),
+            'restored' => $query
+                ->where('login_successful', true)
+                ->whereNull('logout_at')
+                ->where('properties->auth_method', 'remember'),
             'successful' => $query
                 ->where('login_successful', true)
-                ->whereNull('logout_at'),
+                ->whereNull('logout_at')
+                ->where(function ($query): void {
+                    $query->whereNull('properties->auth_method')->orWhere('properties->auth_method', '!=', 'remember');
+                }),
             default => null,
         };
 
@@ -234,13 +247,12 @@ class LogController extends Controller
             $query->latest('login_at');
         }
 
-        $perPage = $usesTableQuery
-            ? $this->intFromQuery($request, 'per_page', 15)
-            : $this->intFromQuery($request, 'auth_per_page', 15);
+        $size = $request->query($usesTableQuery ? 'per_page' : 'auth_per_page');
+        $perPage = PageSize::forQuery($size, 10, null);
         $page = $usesTableQuery
             ? ($this->intFromQuery($request, 'page', 1) ?? 1)
             : ($this->intFromQuery($request, 'auth_page', 1) ?? 1);
-        $logs = $query->paginate($perPage, ['*'], 'page', $page);
+        $logs = $query->paginate($perPage, ['*'], 'page', PageSize::isAll($size) ? 1 : $page);
 
         return [
             'filters' => [
@@ -258,6 +270,7 @@ class LogController extends Controller
                     ->all(),
                 'lastPage' => $logs->lastPage(),
                 'perPage' => $logs->perPage(),
+                ...PageSize::state($size, $logs->total()),
                 'total' => $logs->total(),
             ],
             'options' => [
@@ -321,10 +334,9 @@ class LogController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function buildLogsTab(Request $request): array
+    private function buildLogsTab(Request $request, bool $usesTableQuery): array
     {
         $files = $this->logFiles->all();
-        $usesTableQuery = $this->usesTabTableQuery($request, 'logs');
         $filters = $usesTableQuery ? $this->tableFilters($request) : [];
         $search = $usesTableQuery
             ? $this->stringFromQuery($request, 'search')
@@ -345,9 +357,7 @@ class LogController extends Controller
         $page = $usesTableQuery
             ? ($this->intFromQuery($request, 'page', 1) ?? 1)
             : ($this->intFromQuery($request, 'log_page', 1) ?? 1);
-        $perPage = $usesTableQuery
-            ? $this->intFromQuery($request, 'per_page', 12)
-            : $this->intFromQuery($request, 'log_per_page', 12);
+        $size = $request->query($usesTableQuery ? 'per_page' : 'log_per_page');
 
         if ($search !== '') {
             $needle = strtolower($search);
@@ -375,6 +385,10 @@ class LogController extends Controller
 
         $files = $this->sortLogFiles($files, $sort, $direction);
         $total = $files->count();
+        $perPage = PageSize::resolve($size, 10, null, $total);
+        if (PageSize::isAll($size)) {
+            $page = 1;
+        }
         $pageItems = $files->slice(($page - 1) * $perPage, $perPage)->values();
 
         return [
@@ -390,6 +404,7 @@ class LogController extends Controller
                 'data' => $pageItems->map(static fn (LogFileData $file): array => $file->toArray())->all(),
                 'lastPage' => max(1, (int) ceil($total / $perPage)),
                 'perPage' => $perPage,
+                ...PageSize::state($size, $total),
                 'total' => $total,
             ],
             'options' => [
@@ -437,9 +452,9 @@ class LogController extends Controller
         return is_string($value) && trim($value) !== '' ? trim($value) : null;
     }
 
-    private function activityRequest(Request $request): Request
+    private function activityRequest(Request $request, bool $usesTableQuery): Request
     {
-        if ($this->usesTabTableQuery($request, 'activity') && ($request->has('search') || $request->has('filter') || $request->has('page') || $request->has('per_page') || $request->has('sort') || $request->has('columns'))) {
+        if ($usesTableQuery) {
             return Request::create(
                 uri: $request->path(),
                 method: 'GET',
@@ -448,7 +463,7 @@ class LogController extends Controller
                     'date_to' => $this->stringFromFilters($this->tableFilters($request), 'date_to'),
                     'event' => $this->stringFromFilters($this->tableFilters($request), 'event'),
                     'page' => $this->intFromQuery($request, 'page', 1),
-                    'per_page' => $this->intFromQuery($request, 'per_page', 15),
+                    'per_page' => PageSize::isAll($request->query('per_page')) ? 'all' : $this->intFromQuery($request, 'per_page', 10),
                     'search' => $this->stringFromQuery($request, 'search'),
                     'sort' => $this->activitySort($this->stringFromQuery($request, 'sort')),
                     'subject_type' => $this->stringFromFilters($this->tableFilters($request), 'subject_type'),
@@ -493,11 +508,6 @@ class LogController extends Controller
             'userLabel' => 'user_id',
             default => $sort,
         };
-    }
-
-    private function usesTabTableQuery(Request $request, string $tab): bool
-    {
-        return $this->nullableString($request->query('tab')) === $tab;
     }
 
     /**
@@ -612,7 +622,7 @@ class LogController extends Controller
             'expired' => 'expired',
             'logout' => 'logout',
             'revoked', 'revoked_other_sessions' => 'revoked',
-            default => 'successful',
+            default => ($properties['auth_method'] ?? null) === 'remember' ? 'restored' : 'successful',
         };
     }
 
@@ -623,6 +633,7 @@ class LogController extends Controller
     {
         return [
             ['label' => __('page-authentication-logs.results.successful'), 'value' => 'successful'],
+            ['label' => __('page-authentication-logs.results.restored'), 'value' => 'restored'],
             ['label' => __('page-authentication-logs.results.failed'), 'value' => 'failed'],
             ['label' => __('page-authentication-logs.results.logout'), 'value' => 'logout'],
             ['label' => __('page-authentication-logs.results.revoked'), 'value' => 'revoked'],

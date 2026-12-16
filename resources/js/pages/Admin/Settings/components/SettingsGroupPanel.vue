@@ -108,10 +108,7 @@ function saveGroup(): void {
 </script>
 
 <template>
-    <form
-        class="cp-side-tabs__panel-surface cp-side-tabs__panel-surface--spacious"
-        @submit.prevent="saveGroup"
-    >
+    <form class="cp-settings-card-stack" @submit.prevent="saveGroup">
         <section class="cp-section cp-section--sticky-actions">
             <div class="cp-section__header">
                 <div class="grid gap-1">

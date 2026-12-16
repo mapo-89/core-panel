@@ -33,6 +33,8 @@ const props = defineProps<{
         data: ActivityLogRecord[]
         lastPage: number
         perPage: number
+        showAll?: boolean
+        canShowAll?: boolean
         total: number
     }
     options: {
@@ -163,6 +165,8 @@ function buildPagination(logs: {
     currentPage: number
     lastPage: number
     perPage: number
+    showAll?: boolean
+    canShowAll?: boolean
     total: number
 }): DataTablePagination {
     const from =
@@ -177,6 +181,8 @@ function buildPagination(logs: {
         lastPage: logs.lastPage,
         page: logs.currentPage,
         perPage: logs.perPage,
+        showAll: logs.showAll,
+        canShowAll: logs.canShowAll,
         to,
         total: logs.total,
     }
@@ -221,10 +227,10 @@ function currentSort(): string {
     )
 }
 
-function currentPerPage(): number | undefined {
+function currentPerPage(): number | 'all' | undefined {
     const perPage = currentQuery().get('per_page')
 
-    return perPage ? Number(perPage) : undefined
+    return perPage === 'all' ? 'all' : perPage ? Number(perPage) : undefined
 }
 
 function currentFilterValue(key: string): string {
@@ -411,6 +417,7 @@ async function showDetail(log: ActivityLogRecord): Promise<void> {
             :empty-message="$t('activity.empty')"
             :only="['activeTab', 'activityTab']"
             :schema="activityTableSchema"
+            tab="activity"
         >
             <template
                 #toolbar-actions="{
@@ -532,11 +539,7 @@ async function showDetail(log: ActivityLogRecord): Promise<void> {
 
             <template #cell-createdAt="{ row }">
                 <span class="text-sm text-[var(--cp-text-primary)]">
-                    {{
-                        row.createdAt
-                            ? formatDateTime(row.createdAt)
-                            : '—'
-                    }}
+                    {{ row.createdAt ? formatDateTime(row.createdAt) : '—' }}
                 </span>
             </template>
 

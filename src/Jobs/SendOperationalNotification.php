@@ -62,24 +62,40 @@ final class SendOperationalNotification implements ShouldBeEncrypted, ShouldBeUn
 
             return;
         }
-        $payload = $delivery->payload;
+        $personalUser = null;
         $personalRecipient = null;
         if (isset($payload['personalUserId'])) {
-            $user = app(UserModelManager::class)->query()->whereKey((string) $payload['personalUserId'])->first();
+            $personalUser = app(UserModelManager::class)->query()->whereKey((string) $payload['personalUserId'])->first();
             $preferences = app(PersonalNotifications::class);
-            if (! $user || ! $preferences->channels()['mail'] || ! ($preferences->preferences($user)[$payload['personalEvent']]['mail'] ?? false) || ! filter_var($user->getAttribute('email'), FILTER_VALIDATE_EMAIL)) {
+            if (! $personalUser
+                || ! ($preferences->channels()[$delivery->channel] ?? false)
+                || ! ($preferences->preferences($personalUser)[$payload['personalEvent']][$delivery->channel] ?? false)
+                || ($delivery->channel === 'mail' && ! filter_var($personalUser->getAttribute('email'), FILTER_VALIDATE_EMAIL))) {
                 $delivery->update(['status' => 'cancelled']);
 
                 return;
             }
-            $personalRecipient = [$user->getAttribute('email')];
+            if ($delivery->channel === 'mail') {
+                $personalRecipient = [$personalUser->getAttribute('email')];
+            }
         }
         $error = $delivery->channel === 'gotify' ? 'Gotify connection failed.' : 'Mail transport failed.';
         try {
             if ($delivery->channel === 'gotify') {
-                $response = Http::withHeaders(['X-Gotify-Key' => $settings->token()])->acceptJson()
+                $server = rtrim($values['gotify_url'], '/');
+                $token = $personalUser === null
+                    ? $settings->token()
+                    : app(PersonalNotifications::class)->gotifyToken($personalUser, $server);
+
+                if ($token === null) {
+                    $delivery->update(['status' => 'cancelled']);
+
+                    return;
+                }
+
+                $response = Http::withHeaders(['X-Gotify-Key' => $token])->acceptJson()
                     ->withoutRedirecting()->connectTimeout(3)->timeout(10)
-                    ->post(rtrim($values['gotify_url'], '/').'/message', [
+                    ->post($server.'/message', [
                         'title' => $payload['title'],
                         'message' => $payload['message'].($payload['url'] !== null ? "\n\n".$payload['url'] : ''),
                         'priority' => match ($payload['level']) {

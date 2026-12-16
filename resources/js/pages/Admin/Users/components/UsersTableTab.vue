@@ -220,6 +220,9 @@ function updateUsersIndex(overrides: {
                 'role' in overrides
                     ? overrides.role
                     : (props.filters.role ?? undefined),
+            per_page: props.usersTable.pagination.showAll
+                ? 'all'
+                : props.usersTable.pagination.perPage,
             search: props.filters.search || undefined,
             sort: props.usersTable.state.sort || undefined,
             status:

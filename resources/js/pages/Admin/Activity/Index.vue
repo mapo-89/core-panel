@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TablePagination from '@core-panel/components/TableBuilder/TablePagination.vue'
+import type { DataTablePageSize } from '@core-panel/components/TableBuilder/types'
 import { Head, router } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import { trans } from 'laravel-vue-i18n'
@@ -23,6 +25,8 @@ const props = defineProps<{
         data: ActivityLogRecord[]
         lastPage: number
         perPage: number
+        showAll?: boolean
+        canShowAll?: boolean
         total: number
     }
     options: {
@@ -54,21 +58,32 @@ const filters = ref({
     user: props.filters.user ?? '',
 })
 
-const pageReport = computed(() => {
-    if (props.logs.total === 0) {
-        return '0 / 0'
-    }
+const paginationState = computed(() => ({
+    page: props.logs.currentPage,
+    perPage: props.logs.perPage,
+    showAll: props.logs.showAll,
+    canShowAll: props.logs.canShowAll,
+    total: props.logs.total,
+    lastPage: props.logs.lastPage,
+    from:
+        props.logs.total === 0
+            ? null
+            : (props.logs.currentPage - 1) * props.logs.perPage + 1,
+    to:
+        props.logs.total === 0
+            ? null
+            : Math.min(
+                  props.logs.total,
+                  props.logs.currentPage * props.logs.perPage,
+              ),
+}))
 
-    const from = (props.logs.currentPage - 1) * props.logs.perPage + 1
-    const to = Math.min(
-        props.logs.currentPage * props.logs.perPage,
-        props.logs.total,
-    )
-
-    return `${from}-${to} / ${props.logs.total}`
-})
-
-function applyFilters(page = 1): void {
+function applyFilters(
+    page = 1,
+    perPage: DataTablePageSize = props.logs.showAll
+        ? 'all'
+        : props.logs.perPage,
+): void {
     loading.value = true
 
     router.get(
@@ -78,6 +93,7 @@ function applyFilters(page = 1): void {
             date_to: filters.value.date_to || undefined,
             event: filters.value.event || undefined,
             page,
+            per_page: perPage,
             search: filters.value.search || undefined,
             subject_type: filters.value.subject_type || undefined,
             user: filters.value.user || undefined,
@@ -321,21 +337,11 @@ async function showDetail(log: ActivityLogRecord): Promise<void> {
                     </Column>
                 </DataTable>
 
-                <div
-                    class="flex items-center justify-between gap-4 border-t border-[var(--cp-surface-border)] px-4 py-3"
-                >
-                    <span class="text-sm text-[var(--cp-text-muted)]">{{
-                        pageReport
-                    }}</span>
-                    <Paginator
-                        :first="
-                            (props.logs.currentPage - 1) * props.logs.perPage
-                        "
-                        :rows="props.logs.perPage"
-                        :total-records="props.logs.total"
-                        @page="applyFilters(($event.page ?? 0) + 1)"
-                    />
-                </div>
+                <TablePagination
+                    :pagination="paginationState"
+                    :disabled="loading"
+                    @page="applyFilters($event.page + 1, $event.rows)"
+                />
             </section>
         </div>
 
@@ -386,8 +392,7 @@ async function showDetail(log: ActivityLogRecord): Promise<void> {
                             class="overflow-x-auto text-xs text-[var(--cp-text-muted)]"
                             >{{
                                 JSON.stringify(detail.properties, null, 2)
-                            }}</pre
-                        >
+                            }}</pre>
                     </section>
 
                     <section
@@ -399,8 +404,7 @@ async function showDetail(log: ActivityLogRecord): Promise<void> {
                         >
                         <pre
                             class="overflow-x-auto text-xs text-[var(--cp-text-muted)]"
-                            >{{ JSON.stringify(detail.changes, null, 2) }}</pre
-                        >
+                            >{{ JSON.stringify(detail.changes, null, 2) }}</pre>
                     </section>
                 </div>
             </div>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TablePagination from '@core-panel/components/TableBuilder/TablePagination.vue'
+import { useLocalPagination } from '@core-panel/components/TableBuilder/useLocalPagination'
 import { Head, Link, router } from '@inertiajs/vue3'
 import { trans } from 'laravel-vue-i18n'
 import { ref } from 'vue'
@@ -8,7 +10,7 @@ import AppLayout from '@core-panel/layouts/AppLayout.vue'
 import formRoutes from '@/routes/core-panel/forms'
 import type { FormRecord } from '@core-panel/types/core-panel'
 
-defineProps<{
+const props = defineProps<{
     filters: {
         search: string
     }
@@ -47,6 +49,11 @@ function confirmDestroyForm(): void {
         },
     })
 }
+const {
+    rows: paginatedRows,
+    pagination,
+    setPage,
+} = useLocalPagination(() => props.forms)
 </script>
 
 <template>
@@ -91,7 +98,7 @@ function confirmDestroyForm(): void {
             </div>
 
             <div class="cp-card">
-                <DataTable :value="forms" data-key="id" paginator :rows="10">
+                <DataTable :value="paginatedRows" data-key="id">
                     <Column field="name" :header="trans('forms.labels.name')" />
                     <Column field="slug" :header="trans('forms.labels.slug')" />
                     <Column
@@ -161,6 +168,7 @@ function confirmDestroyForm(): void {
                         </template>
                     </Column>
                 </DataTable>
+                <TablePagination :pagination="pagination" @page="setPage" />
             </div>
         </div>
     </AppLayout>

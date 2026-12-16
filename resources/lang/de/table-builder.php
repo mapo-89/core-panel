@@ -26,10 +26,12 @@ return [
         'status' => 'Status',
     ],
     'labels' => [
+        'all' => 'Alle',
         'columns' => 'Spalten',
         'filters' => 'Filter',
         'from' => 'Von',
         'results' => ':from-:to von :total Einträgen',
+        'rows_per_page' => 'Einträge pro Seite',
         'search' => 'Suchen',
         'selected' => ':count ausgewählt',
         'to' => 'Bis',

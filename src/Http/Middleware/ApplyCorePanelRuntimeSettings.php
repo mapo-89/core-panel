@@ -184,11 +184,16 @@ final readonly class ApplyCorePanelRuntimeSettings
         config()->set('core-panel.i18n.fallback_locale', config('app.fallback_locale'));
         config()->set('core-panel.i18n.supported_locales', $supportedLocaleCodes);
 
+        $originalInstallButton = config('pwa.install-button', false);
+        $installButton = (bool) $this->settings->get('general', 'pwa_install_button', $originalInstallButton);
+
         $mail = app(RuntimeMailSettings::class);
         $mail->begin($request);
+        config()->set('pwa.install-button', $installButton);
         try {
             return $next($request);
         } finally {
+            config()->set('pwa.install-button', $originalInstallButton);
             $mail->end($request);
         }
     }

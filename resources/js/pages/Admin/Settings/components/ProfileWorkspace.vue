@@ -68,7 +68,7 @@ const tabSchema = computed<TabsSchema>(() => ({
             component: 'PersonalNotificationsTab',
             icon: 'bell',
             key: 'notifications',
-            label: 'notifications.personal',
+            label: 'notifications.title',
         },
         {
             component: 'ProfileConnectionsTab',

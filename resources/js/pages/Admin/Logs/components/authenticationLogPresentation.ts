@@ -3,11 +3,7 @@ import { trans } from 'laravel-vue-i18n'
 import type { AuthenticationLogRecord } from '@core-panel/types/core-panel'
 
 export type AuthenticationResultTone =
-    | 'danger'
-    | 'info'
-    | 'neutral'
-    | 'success'
-    | 'warning'
+    'danger' | 'info' | 'neutral' | 'success' | 'warning'
 
 export function formatAuthenticationResultLabel(
     log: Pick<AuthenticationLogRecord, 'authenticationResult'>,
@@ -23,6 +19,7 @@ export function resolveAuthenticationResultTone(
             expired: 'warning',
             failed: 'danger',
             logout: 'neutral',
+            restored: 'info',
             revoked: 'info',
             successful: 'success',
         } satisfies Record<
@@ -74,6 +71,10 @@ function looksLikeUserAgent(value: string): boolean {
 export function formatAuthenticationMethodLabel(
     log: Pick<AuthenticationLogRecord, 'authMethod' | 'socialProvider'>,
 ): string {
+    if (log.authMethod === 'remember') {
+        return trans('page-authentication-logs.methods.remember')
+    }
+
     if (log.authMethod === 'socialite') {
         if (log.socialProvider) {
             return trans(

@@ -121,6 +121,7 @@ const tableSchema = computed<DataTableSchema>(() => ({
         },
     ],
     filters: [],
+    mode: 'local',
     pagination: buildPagination(props.tokens.length),
     rows: props.tokens,
     state: {
@@ -139,10 +140,10 @@ const tableSchema = computed<DataTableSchema>(() => ({
 function buildPagination(total: number): DataTablePagination {
     return {
         from: total === 0 ? null : 1,
-        lastPage: 1,
+        lastPage: Math.max(1, Math.ceil(total / 10)),
         page: 1,
-        perPage: total === 0 ? 10 : total,
-        to: total === 0 ? null : total,
+        perPage: 10,
+        to: total === 0 ? null : Math.min(10, total),
         total,
     }
 }

@@ -18,7 +18,9 @@ final class LogFileManager
             throw new \RuntimeException('The requested log file could not be found.');
         }
 
-        File::put($file->path, '');
+        if (File::put($file->path, '') === false) {
+            throw new \RuntimeException('The requested log file could not be cleared.');
+        }
     }
 
     public function delete(LogFileData $file): void
@@ -31,6 +33,8 @@ final class LogFileManager
             throw new \RuntimeException('The requested log file could not be found.');
         }
 
-        File::delete($file->path);
+        if (! File::delete($file->path)) {
+            throw new \RuntimeException('The requested log file could not be deleted.');
+        }
     }
 }

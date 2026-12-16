@@ -348,7 +348,7 @@ final class CorePanelServiceProvider extends PackageServiceProvider
             app(AuthenticationLogRecorder::class)->recordSuccessfulLogin($event);
             if ($event->guard === config('auth.defaults.guard', 'web') && $event->user instanceof Model) {
                 try {
-                    app(PersonalNotifications::class)->send($event->user, 'login', __('core-panel::notifications.login_title'), __('core-panel::notifications.login_message'));
+                    app(PersonalNotifications::class)->sendLogin($event);
                 } catch (\Throwable $exception) {
                     report($exception);
                 }

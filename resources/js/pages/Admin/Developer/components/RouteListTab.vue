@@ -23,8 +23,11 @@ const props = defineProps<{
         data: DeveloperRouteRecord[]
         lastPage: number
         perPage: number
+        showAll?: boolean
+        canShowAll?: boolean
         total: number
     }
+    tab: 'api' | 'web' | 'service'
     tabLabel: string
 }>()
 
@@ -131,6 +134,8 @@ function buildPagination(routes: {
     currentPage: number
     lastPage: number
     perPage: number
+    showAll?: boolean
+    canShowAll?: boolean
     total: number
 }): DataTablePagination {
     const from =
@@ -147,6 +152,8 @@ function buildPagination(routes: {
         lastPage: routes.lastPage,
         page: routes.currentPage,
         perPage: routes.perPage,
+        showAll: routes.showAll,
+        canShowAll: routes.canShowAll,
         to,
         total: routes.total,
     }
@@ -219,6 +226,7 @@ function methodSeverity(
         <TableBuilderDataTable
             :empty-message="$t(emptyMessage)"
             :schema="routeTableSchema"
+            :tab="tab"
         >
             <template #cell-method="{ row }">
                 <div class="cp-developer-routes__method-list">

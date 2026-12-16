@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TablePagination from '@core-panel/components/TableBuilder/TablePagination.vue'
+import { useLocalPagination } from '@core-panel/components/TableBuilder/useLocalPagination'
 import { Head, useForm, usePage } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import { trans } from 'laravel-vue-i18n'
@@ -180,6 +182,11 @@ function confirmRevokeClient(): void {
         preserveScroll: true,
     })
 }
+const {
+    rows: paginatedRows,
+    pagination,
+    setPage,
+} = useLocalPagination(filteredClients)
 </script>
 
 <template>
@@ -263,12 +270,7 @@ function confirmRevokeClient(): void {
                     </label>
                 </div>
 
-                <DataTable
-                    :value="filteredClients"
-                    paginator
-                    :rows="10"
-                    table-style="min-width: 100%"
-                >
+                <DataTable :value="paginatedRows" table-style="min-width: 100%">
                     <Column field="name" :header="$t('common.ui.client')" />
                     <Column :header="$t('common.ui.scopes')">
                         <template #body="{ data }">
@@ -345,6 +347,7 @@ function confirmRevokeClient(): void {
                         </template>
                     </Column>
                 </DataTable>
+                <TablePagination :pagination="pagination" @page="setPage" />
             </div>
         </div>
 

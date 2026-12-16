@@ -32,6 +32,8 @@ type ActivityTabPayload = {
         data: ActivityLogRecord[]
         lastPage: number
         perPage: number
+        showAll?: boolean
+        canShowAll?: boolean
         total: number
     }
     options: {
@@ -55,6 +57,8 @@ type AuthenticationTabPayload = {
         data: AuthenticationLogRecord[]
         lastPage: number
         perPage: number
+        showAll?: boolean
+        canShowAll?: boolean
         total: number
     }
     options: {
@@ -77,6 +81,8 @@ type LogsTabPayload = {
         data: LogFileRecord[]
         lastPage: number
         perPage: number
+        showAll?: boolean
+        canShowAll?: boolean
         total: number
     }
     options: {

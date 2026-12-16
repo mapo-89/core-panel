@@ -47,7 +47,7 @@ final class Table
      */
     private array $filters = [];
 
-    private int $perPage = 15;
+    private int $perPage = 10;
 
     /**
      * @var Builder<Model>|Collection<int, mixed>|list<mixed>|null
@@ -144,8 +144,9 @@ final class Table
         }
 
         $request = $this->request ?? request();
-        $page = max(1, (int) $request->integer('page', 1));
-        $perPage = min(max(1, (int) $request->integer('per_page', $this->perPage)), max(100, $this->perPage));
+        $all = PageSize::isAll($request->query('per_page'));
+        $page = $all ? 1 : max(1, (int) $request->integer('page', 1));
+        $perPage = PageSize::resolve($request->query('per_page'), $this->perPage, max(100, $this->perPage));
         $search = trim((string) $request->query('search', ''));
         $visibleColumns = $this->visibleColumns($request);
         $filterState = $this->normalizeFilters($request);
@@ -441,8 +442,9 @@ final class Table
         $query = $this->applyFiltersToBuilder($query, $filters);
         $query = $this->applySortToBuilder($query, $request);
 
+        $all = PageSize::isAll($request->query('per_page'));
         /** @var LengthAwarePaginator<int, Model> $paginator */
-        $paginator = $query->paginate($perPage, ['*'], 'page', $page);
+        $paginator = $query->paginate($all ? PageSize::forQuery('all', $perPage) : $perPage, ['*'], 'page', $page);
         $items = $paginator->getCollection()->values()->all();
 
         return new TableResult(
@@ -454,6 +456,7 @@ final class Table
             pagination: [
                 'page' => $paginator->currentPage(),
                 'perPage' => $paginator->perPage(),
+                ...PageSize::state($request->query('per_page'), $paginator->total()),
                 'total' => $paginator->total(),
                 'lastPage' => $paginator->lastPage(),
                 'from' => $paginator->firstItem(),
@@ -487,6 +490,9 @@ final class Table
         $dataset = $this->applySortToCollection($dataset, $request);
 
         $total = $dataset->count();
+        if (PageSize::isAll($request->query('per_page'))) {
+            $perPage = PageSize::resolve('all', $perPage, total: $total);
+        }
         $offset = ($page - 1) * $perPage;
         /** @var Collection<int, mixed> $pageItems */
         $pageItems = $dataset->slice($offset, $perPage)->values();
@@ -500,6 +506,7 @@ final class Table
             pagination: [
                 'page' => $page,
                 'perPage' => $perPage,
+                ...PageSize::state($request->query('per_page'), $total),
                 'total' => $total,
                 'lastPage' => (int) max(1, (int) ceil($total / $perPage)),
                 'from' => $total === 0 ? null : ($offset + 1),

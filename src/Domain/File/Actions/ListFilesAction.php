@@ -8,6 +8,7 @@ use CorePanel\Models\ManagedFile;
 use CorePanel\Support\Files\FileModelManager;
 use CorePanel\Support\Query\AllowedQuery;
 use CorePanel\Support\Query\QueryBuilderAdapter;
+use CorePanel\Support\TableBuilder\PageSize;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -25,7 +26,8 @@ final readonly class ListFilesAction
     public function execute(Request $request): LengthAwarePaginator
     {
         return $this->configuredQuery($request)->paginate(
-            max(1, (int) $request->integer('per_page', 18))
+            PageSize::forQuery($request->query('per_page'), 10, null),
+            page: PageSize::isAll($request->query('per_page')) ? 1 : null,
         )->appends($request->query());
     }
 
@@ -46,7 +48,7 @@ final readonly class ListFilesAction
                     ->sorts(['created_at', 'name', 'size'])
                     ->defaultSort('-created_at')
                     ->globalSearch(['name', 'mime_type'])
-                    ->perPage(18, 100)
+                    ->perPage(10, 100)
             )
             ->for($this->files->filesQuery(), $request);
     }

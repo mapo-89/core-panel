@@ -18,6 +18,7 @@ import type {
     LogFileRecord,
 } from '@core-panel/types/core-panel'
 import TablePagination from '@core-panel/components/TableBuilder/TablePagination.vue'
+import type { DataTablePageSize } from '@core-panel/components/TableBuilder/types'
 
 type DisplayLogEntryRecord = LogEntryRecord & {
     _entryKey: string
@@ -31,6 +32,7 @@ const props = defineProps<{
     initialEntries: LogEntryRecord[]
     initialEof: boolean
     initialNextCursor: number | null
+    maxPageSize: number
 }>()
 
 const LEVEL_OPTIONS = [
@@ -57,6 +59,9 @@ const tableSurfaceRef = ref<HTMLElement | null>(null)
 const isStickyToolbar = ref(false)
 const loading = ref(false)
 const rowsPerPage = ref(10)
+const showAll = ref(false)
+const allLimitReached = ref(false)
+let entryRequest: AbortController | null = null
 const expandedRows = ref<Record<string, boolean>>({})
 const sortField = ref<'_levelSort' | '_timestampSort' | ''>('_timestampSort')
 const sortOrder = ref<-1 | 1>(-1)
@@ -172,13 +177,17 @@ const effectiveTotalRecords = computed(() =>
         : sortedTableEntries.value.length + rowsPerPage.value,
 )
 const paginatedTableEntries = computed<DisplayLogEntryRecord[]>(() =>
-    sortedTableEntries.value.slice(
-        first.value,
-        first.value + rowsPerPage.value,
-    ),
+    showAll.value
+        ? sortedTableEntries.value
+        : sortedTableEntries.value.slice(
+              first.value,
+              first.value + rowsPerPage.value,
+          ),
 )
 const paginationState = computed<DataTablePagination>(() => {
-    const total = effectiveTotalRecords.value
+    const total = showAll.value
+        ? sortedTableEntries.value.length
+        : effectiveTotalRecords.value
     const page = Math.floor(first.value / rowsPerPage.value) + 1
     const visibleCount =
         paginatedTableEntries.value.length > 0
@@ -187,9 +196,14 @@ const paginationState = computed<DataTablePagination>(() => {
 
     return {
         from: total === 0 ? null : first.value + 1,
-        lastPage: Math.max(1, Math.ceil(total / rowsPerPage.value)),
-        page,
-        perPage: rowsPerPage.value,
+        lastPage: showAll.value
+            ? 1
+            : Math.max(1, Math.ceil(total / rowsPerPage.value)),
+        page: showAll.value ? 1 : page,
+        perPage: showAll.value ? Math.max(1, total) : rowsPerPage.value,
+        showAll: showAll.value,
+        canShowAll:
+            !allLimitReached.value && entries.value.length <= props.maxPageSize,
         to: total === 0 ? null : first.value + visibleCount,
         total,
     }
@@ -394,11 +408,17 @@ function buildEntryKey(entry: LogEntryRecord, index: number): string {
 }
 
 async function fetchEntries(append = false): Promise<void> {
+    entryRequest?.abort()
+    const request = new AbortController()
+    entryRequest = request
     loading.value = true
 
     const params = new URLSearchParams()
+    const loadAll = !append && showAll.value
 
-    if (append && cursor.value !== null) {
+    if (loadAll) {
+        params.set('per_page', String(props.maxPageSize))
+    } else if (append && cursor.value !== null) {
         params.set('cursor', String(cursor.value))
     }
 
@@ -420,18 +440,17 @@ async function fetchEntries(append = false): Promise<void> {
         const response = await fetch(
             `${logFiles.entries.url(props.file.name)}?${params.toString()}`,
             {
+                signal: request.signal,
                 headers: {
                     Accept: 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
                 },
             },
         )
-
         if (!response.ok) {
             throw new Error(`Failed to load log file ${props.file.name}`)
         }
-
-        const payload = (await response.json()) as {
+        const { data } = (await response.json()) as {
             data: {
                 entries: LogEntryRecord[]
                 eof: boolean
@@ -439,16 +458,32 @@ async function fetchEntries(append = false): Promise<void> {
             }
         }
 
+        if (request.signal.aborted) return
         entries.value = append
-            ? [...entries.value, ...payload.data.entries]
-            : payload.data.entries
-        cursor.value = payload.data.next_cursor
-        eof.value = payload.data.eof
+            ? [...entries.value, ...data.entries]
+            : data.entries
+        cursor.value = data.next_cursor
+        eof.value = data.eof
+
+        if (loadAll && !data.eof) {
+            allLimitReached.value = true
+            showAll.value = false
+            toast.add({
+                detail: trans('page-log-files.all_limit', {
+                    count: props.maxPageSize,
+                }),
+                life: 3500,
+                severity: 'info',
+                summary: trans('table-builder.labels.all'),
+            })
+        }
 
         if (!append) {
             expandedRows.value = {}
         }
     } catch {
+        if (request.signal.aborted) return
+        showAll.value = false
         toast.add({
             detail: trans('page-log-files.read_failed'),
             life: 3000,
@@ -456,11 +491,15 @@ async function fetchEntries(append = false): Promise<void> {
             summary: trans('common.ui.error'),
         })
     } finally {
-        loading.value = false
+        if (entryRequest === request) {
+            entryRequest = null
+            loading.value = false
+        }
     }
 }
 
 function applyFilters(): void {
+    allLimitReached.value = false
     first.value = 0
     cursor.value = null
     void fetchEntries(false)
@@ -473,9 +512,7 @@ function resetFilters(): void {
         levels: [],
         to: null,
     }
-    first.value = 0
-    cursor.value = null
-    void fetchEntries(false)
+    applyFilters()
 }
 
 function openFilterMenu(event: Event): void {
@@ -512,8 +549,14 @@ function toggleQuickLevel(level: string): void {
 
 async function handlePage(event: {
     page: number
-    rows: number
+    rows: DataTablePageSize
 }): Promise<void> {
+    showAll.value = event.rows === 'all'
+    if (event.rows === 'all') {
+        first.value = 0
+        await fetchEntries(false)
+        return
+    }
     first.value = event.page * event.rows
     rowsPerPage.value = event.rows
 
@@ -592,6 +635,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+    entryRequest?.abort()
     cleanupStickyScrollListener?.()
     cleanupStickyScrollListener = null
     stickyScrollParent = null
@@ -1168,8 +1212,7 @@ async function copyEntry(entry: LogEntryRecord): Promise<void> {
                                         </h3>
                                         <pre
                                             class="overflow-auto rounded-[var(--cp-radius-md)] bg-[var(--cp-surface-muted)] p-3 text-xs whitespace-pre-wrap break-words text-[var(--cp-text-primary)]"
-                                            >{{ data.message }}</pre
-                                        >
+                                            >{{ data.message }}</pre>
                                     </div>
 
                                     <div
@@ -1194,8 +1237,7 @@ async function copyEntry(entry: LogEntryRecord): Promise<void> {
                                                     null,
                                                     2,
                                                 )
-                                            }}</pre
-                                        >
+                                            }}</pre>
                                     </div>
 
                                     <div v-if="data.stack" class="grid gap-2">
@@ -1210,8 +1252,7 @@ async function copyEntry(entry: LogEntryRecord): Promise<void> {
                                         </h3>
                                         <pre
                                             class="overflow-auto rounded-[var(--cp-radius-md)] bg-[var(--cp-surface-muted)] p-3 text-xs text-[var(--cp-text-primary)]"
-                                            >{{ data.stack }}</pre
-                                        >
+                                            >{{ data.stack }}</pre>
                                     </div>
                                 </div>
                             </template>
@@ -1237,6 +1278,7 @@ async function copyEntry(entry: LogEntryRecord): Promise<void> {
                             v-if="entries.length > 0"
                             class="px-4 py-3"
                             :pagination="paginationState"
+                            :disabled="loading"
                             @page="void handlePage($event)"
                         />
                     </div>

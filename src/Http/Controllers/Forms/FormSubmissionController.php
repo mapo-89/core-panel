@@ -13,6 +13,7 @@ use CorePanel\Support\Forms\FormSubmissionAttachments;
 use CorePanel\Support\Query\AllowedQuery;
 use CorePanel\Support\Query\QueryBuilderAdapter;
 use CorePanel\Support\TableBuilder;
+use CorePanel\Support\TableBuilder\PageSize;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -42,7 +43,7 @@ final class FormSubmissionController extends Controller
                 ->sorts(['created_at', 'locale', 'id'])
                 ->defaultSort(['-created_at', '-id'])
                 ->perPage(10, 100))
-            ->paginate($this->forms->submissionsQuery($record)->reorder(), $request);
+            ->paginate($this->forms->submissionsQuery($record)->reorder(), $request, allowAll: true);
 
         return Inertia::render('Forms/Submissions', [
             'form' => FormData::fromModel($record)->toArray(),
@@ -56,6 +57,7 @@ final class FormSubmissionController extends Controller
             'pagination' => [
                 'currentPage' => $submissions->currentPage(),
                 'perPage' => $submissions->perPage(),
+                ...PageSize::state($request->query('per_page'), $submissions->total()),
                 'total' => $submissions->total(),
             ],
             'table' => (new TableBuilder)

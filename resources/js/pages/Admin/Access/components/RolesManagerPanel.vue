@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TablePagination from '@core-panel/components/TableBuilder/TablePagination.vue'
+import { useLocalPagination } from '@core-panel/components/TableBuilder/useLocalPagination'
 import { router, useForm } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import { trans } from 'laravel-vue-i18n'
@@ -581,6 +583,11 @@ function abilityHeading(ability: string): string {
 
     return labels[ability] ?? headline(ability)
 }
+const {
+    rows: paginatedRows,
+    pagination,
+    setPage,
+} = useLocalPagination(() => props.roles)
 </script>
 
 <template>
@@ -677,9 +684,7 @@ function abilityHeading(ability: string): string {
 
                     <div class="cp-section__body">
                         <DataTable
-                            :value="props.roles"
-                            paginator
-                            :rows="props.variant === 'full' ? 10 : 8"
+                            :value="paginatedRows"
                             responsive-layout="scroll"
                             table-style="min-width: 100%"
                         >
@@ -764,6 +769,10 @@ function abilityHeading(ability: string): string {
                                 </template>
                             </Column>
                         </DataTable>
+                        <TablePagination
+                            :pagination="pagination"
+                            @page="setPage"
+                        />
                     </div>
                 </section>
 

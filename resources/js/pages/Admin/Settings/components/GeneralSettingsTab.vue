@@ -71,6 +71,17 @@ const generalAppNameField = computed(
 const generalAppSubtitleField = computed(
     () => generalFieldsByKey.value.app_subtitle ?? null,
 )
+const generalPwaInstallButtonField = computed(
+    () => generalFieldsByKey.value.pwa_install_button ?? null,
+)
+const generalPwaInstallButtonValue = computed<boolean>({
+    get: () => generalForm.values.pwa_install_button?.value === true,
+    set: (value) => {
+        if (generalForm.values.pwa_install_button) {
+            generalForm.values.pwa_install_button.value = value
+        }
+    },
+})
 const generalTimezoneField = computed(
     () => generalFieldsByKey.value.timezone ?? null,
 )
@@ -501,7 +512,7 @@ function updateLanguages(locale: string, enabled: boolean): void {
         />
 
         <section class="cp-section">
-            <div class="cp-section__body">
+            <div class="cp-section__header">
                 <div class="cp-settings-general-tab__logo-copy">
                     <h2
                         class="text-lg font-semibold text-[var(--cp-text-primary)]"
@@ -512,7 +523,8 @@ function updateLanguages(locale: string, enabled: boolean): void {
                         {{ $t('page-settings.general_logo_subtitle') }}
                     </p>
                 </div>
-
+            </div>
+            <div class="cp-section__body">
                 <div class="cp-settings-general-tab__logo-shell">
                     <button
                         class="cp-settings-general-tab__logo-preview"
@@ -718,6 +730,49 @@ function updateLanguages(locale: string, enabled: boolean): void {
                             class="cp-settings-general-tab__field-error"
                         >
                             {{ fieldError(generalForm, 'app_subtitle') }}
+                        </p>
+                    </section>
+
+                    <section
+                        v-if="generalPwaInstallButtonField"
+                        class="grid gap-3"
+                    >
+                        <div
+                            class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1"
+                        >
+                            <label
+                                class="min-w-0 break-words text-sm font-medium text-[var(--cp-text-primary)]"
+                                for="settings-general-pwa-install-button"
+                            >
+                                {{ generalPwaInstallButtonField.label }}
+                            </label>
+                            <div class="flex shrink-0 justify-end">
+                                <ToggleSwitch
+                                    input-id="settings-general-pwa-install-button"
+                                    v-model="generalPwaInstallButtonValue"
+                                    :disabled="generalForm.processing"
+                                    :invalid="
+                                        Boolean(
+                                            fieldError(
+                                                generalForm,
+                                                'pwa_install_button',
+                                            ),
+                                        )
+                                    "
+                                />
+                            </div>
+                            <p
+                                v-if="generalPwaInstallButtonField.help"
+                                class="col-span-2 text-sm text-[var(--cp-text-muted)]"
+                            >
+                                {{ generalPwaInstallButtonField.help }}
+                            </p>
+                        </div>
+                        <p
+                            v-if="fieldError(generalForm, 'pwa_install_button')"
+                            class="cp-settings-general-tab__field-error"
+                        >
+                            {{ fieldError(generalForm, 'pwa_install_button') }}
                         </p>
                     </section>
 

@@ -30,6 +30,8 @@ const props = defineProps<{
         data: LogFileRecord[]
         lastPage: number
         perPage: number
+        showAll?: boolean
+        canShowAll?: boolean
         total: number
     }
     options: {
@@ -125,6 +127,8 @@ function buildPagination(files: {
     currentPage: number
     lastPage: number
     perPage: number
+    showAll?: boolean
+    canShowAll?: boolean
     total: number
 }): DataTablePagination {
     const from =
@@ -139,6 +143,8 @@ function buildPagination(files: {
         lastPage: files.lastPage,
         page: files.currentPage,
         perPage: files.perPage,
+        showAll: files.showAll,
+        canShowAll: files.canShowAll,
         to,
         total: files.total,
     }
@@ -212,10 +218,10 @@ function currentColumns(fallback: string[]): string[] {
     return visibleColumns.length > 0 ? visibleColumns : fallback
 }
 
-function currentPerPage(): number | undefined {
+function currentPerPage(): number | 'all' | undefined {
     const perPage = currentQuery().get('per_page')
 
-    return perPage ? Number(perPage) : undefined
+    return perPage === 'all' ? 'all' : perPage ? Number(perPage) : undefined
 }
 
 function currentFilterValue(key: string): string {
@@ -386,6 +392,7 @@ function resetFilters(): void {
             :empty-message="$t('page-log-files.empty')"
             :only="['activeTab', 'logsTab']"
             :schema="logFilesTableSchema"
+            tab="logs"
         >
             <template
                 #toolbar-actions="{

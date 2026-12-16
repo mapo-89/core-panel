@@ -19,6 +19,7 @@ use CorePanel\Support\Permissions\PermissionService;
 use CorePanel\Support\Query\AllowedQuery;
 use CorePanel\Support\Query\QueryBuilderAdapter;
 use CorePanel\Support\Settings\SettingsRepository;
+use CorePanel\Support\TableBuilder\PageSize;
 use CorePanel\Support\UserGroups\GroupPermissionService;
 use CorePanel\Support\UserGroups\UserGroupModelManager;
 use CorePanel\Support\Users\UserModelManager;
@@ -94,7 +95,7 @@ final class UserController extends Controller
                 ->globalSearch(['first_name', 'last_name', 'email'])
                 ->defaultSort('first_name')
                 ->perPage(10))
-            ->paginate($query, $request);
+            ->paginate($query, $request, allowAll: true);
 
         return Inertia::render('Users/Index', [
             'assignableUsers' => $this->permissions->usersForAssignment()
@@ -159,6 +160,7 @@ final class UserController extends Controller
                 'pagination' => [
                     'page' => $users->currentPage(),
                     'perPage' => $users->perPage(),
+                    ...PageSize::state($request->query('per_page'), $users->total()),
                     'total' => $users->total(),
                     'lastPage' => $users->lastPage(),
                     'from' => $users->firstItem(),

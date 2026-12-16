@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 use CorePanel\Domain\ActivityLog\DTOs\ActivityLogData;
 use CorePanel\Models\AuthenticationLog;
+use CorePanel\Support\ActivityLog\ActivityLogService;
 use CorePanel\Support\Auth\AuthenticationLogRecorder;
 use CorePanel\Support\Logs\LogEntryFilter;
 use CorePanel\Support\Logs\LogEntryQuery;
+use CorePanel\Support\Logs\LogFileData;
+use CorePanel\Support\Logs\LogFileManager;
 use CorePanel\Support\Logs\LogFileQuery;
 use CorePanel\Tests\Fakes\ActivityLogStore;
 use CorePanel\Tests\FakeUser;
@@ -108,6 +111,30 @@ it('records successful, failed, and logout authentication events', function (): 
         ->and($refreshedSuccessfulLog?->getAttribute('session_id'))->toBe($rotatedSessionId);
 });
 
+it('deduplicates repeated successful events for the same session without hiding separate sessions', function (): void {
+    $user = FakeUser::query()->create(['email' => 'separate-sessions@example.test', 'first_name' => 'Separate', 'last_name' => 'Sessions', 'password' => 'secret']);
+    $session = app('session.store');
+    $session->start();
+    $recorder = app(AuthenticationLogRecorder::class);
+
+    foreach (range(1, 2) as $attempt) {
+        $request = Request::create('/login', 'POST');
+        $request->setLaravelSession($session);
+        app()->instance('request', $request);
+        $recorder->recordSuccessfulLogin(new Login('web', $user, true));
+    }
+    expect(AuthenticationLog::count())->toBe(1);
+
+    $session->migrate(true);
+    $request = Request::create('/login', 'POST');
+    $request->setLaravelSession($session);
+    app()->instance('request', $request);
+    $recorder->recordSuccessfulLogin(new Login('web', $user, true));
+
+    expect(AuthenticationLog::count())->toBe(2)
+        ->and(AuthenticationLog::query()->distinct()->count('session_id'))->toBe(2);
+});
+
 it('returns structured authentication log details for the detail modal', function (): void {
     if (! corePanelTestbenchDatabaseAvailable()) {
         expect(true)->toBeTrue();
@@ -160,6 +187,10 @@ it('returns structured authentication log details for the detail modal', functio
         ->assertJsonPath('data.browser', 'Chrome')
         ->assertJsonPath('data.platform', 'macOS')
         ->assertJsonPath('data.properties.remember', true);
+
+    $log->forceFill(['logout_at' => null, 'properties' => ['auth_method' => 'remember', 'remember' => true]])->save();
+    $this->getJson(route('core-panel.authentication-logs.show', $log))
+        ->assertOk()->assertJsonPath('data.authMethod', 'remember')->assertJsonPath('data.authenticationResult', 'restored');
 });
 
 it('lists log files and parses structured log entries', function (): void {
@@ -198,6 +229,36 @@ it('lists log files and parses structured log entries', function (): void {
         ->and($result['entries'][0]['message'])->toBe('Follow-up message');
 
     File::delete($path);
+});
+
+it('can read a bounded log snapshot from the start after new entries arrive', function (): void {
+    $filename = 'bounded-snapshot.log';
+    File::ensureDirectoryExists(storage_path('logs'));
+    $file = storage_path('logs/'.$filename);
+    $lines = array_map(fn (int $number): string => "[2026-05-12 10:11:12] local.ERROR: Entry $number", range(1, LogEntryFilter::MAX_PER_PAGE));
+
+    File::put($file, implode("\n", $lines)."\n");
+
+    try {
+        $query = app(LogEntryQuery::class);
+        $first = $query->paginate($filename, LogEntryFilter::fromArray(['per_page' => 100]));
+        expect($first['eof'])->toBeFalse();
+
+        $snapshotFilter = LogEntryFilter::fromArray(['per_page' => LogEntryFilter::MAX_PER_PAGE]);
+        $snapshot = $query->paginate($filename, $snapshotFilter);
+        expect($snapshot['entries'])->toHaveCount(LogEntryFilter::MAX_PER_PAGE)
+            ->and($snapshot['eof'])->toBeTrue();
+
+        File::append($file, "[2026-05-12 10:11:13] local.ERROR: New entry\n");
+        $updated = $query->paginate($filename, $snapshotFilter);
+        $messages = array_column($updated['entries'], 'message');
+        expect($messages[0])->toBe('New entry')
+            ->and($messages)->toHaveCount(LogEntryFilter::MAX_PER_PAGE)
+            ->and(array_unique($messages))->toHaveCount(LogEntryFilter::MAX_PER_PAGE)
+            ->and($updated['eof'])->toBeFalse();
+    } finally {
+        File::delete($file);
+    }
 });
 
 it('paginates log entries without changing newest-first ordering', function (): void {
@@ -294,6 +355,40 @@ it('renders the log file detail page for super admins', function (): void {
     File::delete([$path, $olderPath]);
 });
 
+it('applies table pagination to the default logs tab when the URL contains no tab', function (): void {
+    config()->set('core-panel.user_model', FakeUser::class);
+    $user = FakeUser::query()->create([
+        'email' => 'default-logs-tab@example.test',
+        'first_name' => 'Super',
+        'last_name' => 'Admin',
+        'password' => bcrypt('password'),
+    ]);
+    Role::findOrCreate('super-admin', 'web');
+    $user->assignRole('super-admin');
+
+    foreach (range(1, 13) as $number) {
+        app(ActivityLogService::class)
+            ->withCauser($user)->log($user, 'updated', ['number' => $number]);
+    }
+
+    $this->actingAs($user)->get(route('core-panel.logs.index', ['per_page' => 'all', 'page' => 3]), [
+        'X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest',
+    ])->assertOk()
+        ->assertJsonPath('props.activeTab', 'activity')
+        ->assertJsonPath('props.activityTab.logs.showAll', true)
+        ->assertJsonPath('props.activityTab.logs.currentPage', 1)
+        ->assertJsonCount(13, 'props.activityTab.logs.data')
+        ->assertJsonPath('props.authenticationTab.logs.showAll', false)
+        ->assertJsonPath('props.logsTab.files.showAll', false);
+
+    $this->actingAs($user)->get(route('core-panel.logs.index', ['per_page' => 10, 'page' => 2]), [
+        'X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest',
+    ])->assertOk()
+        ->assertJsonPath('props.activityTab.logs.showAll', false)
+        ->assertJsonPath('props.activityTab.logs.currentPage', 2)
+        ->assertJsonCount(3, 'props.activityTab.logs.data');
+});
+
 it('filters log files on the consolidated logs index', function (): void {
     config()->set('core-panel.user_model', FakeUser::class);
 
@@ -339,6 +434,19 @@ it('filters log files on the consolidated logs index', function (): void {
         ->assertJsonPath('props.logsTab.files.data.0.canClear', true)
         ->assertJsonPath('props.logsTab.files.data.0.canDelete', false);
 
+    $this->actingAs($user)->get(route('core-panel.logs.index', ['tab' => 'logs', 'sort' => 'modifiedAt']), [
+        'X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest',
+    ])->assertOk()
+        ->assertJsonPath('props.logsTab.filters.direction', 'asc')
+        ->assertJsonPath('props.logsTab.files.data.0.name', $archivedFilename);
+
+    $this->actingAs($user)->get(route('core-panel.logs.index', ['tab' => 'logs', 'per_page' => 'all', 'page' => 3]), [
+        'X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest',
+    ])->assertOk()
+        ->assertJsonPath('props.logsTab.files.currentPage', 1)
+        ->assertJsonPath('props.logsTab.files.showAll', true)
+        ->assertJsonPath('props.logsTab.files.lastPage', 1);
+
     File::delete([$logsDirectory.'/'.$activeFilename, $logsDirectory.'/'.$archivedFilename]);
 });
 
@@ -364,7 +472,9 @@ it('deletes inactive log files for super admins', function (): void {
     $this->from(route('core-panel.logs.index', ['tab' => 'logs']))
         ->actingAs($user)
         ->delete(route('core-panel.log-files.destroy', ['filename' => $filename]))
-        ->assertRedirect(route('core-panel.logs.index', ['tab' => 'logs']));
+        ->assertStatus(303)
+        ->assertRedirect(route('core-panel.logs.index', ['tab' => 'logs']))
+        ->assertSessionHas('success', __('page-log-files.file_deleted', ['name' => $filename]));
 
     expect(file_exists($path))->toBeFalse();
 });
@@ -389,7 +499,8 @@ it('does not delete the active log file', function (): void {
 
     $this->actingAs($user)
         ->delete(route('core-panel.log-files.destroy', ['filename' => $filename]))
-        ->assertStatus(422);
+        ->assertStatus(422)
+        ->assertSessionMissing('success');
 
     expect(file_exists($path))->toBeTrue();
 
@@ -426,7 +537,8 @@ it('does not delete an idle single-channel log file', function (): void {
 
     $this->actingAs($user)
         ->delete(route('core-panel.log-files.destroy', ['filename' => $filename]))
-        ->assertStatus(422);
+        ->assertStatus(422)
+        ->assertSessionMissing('success');
 
     expect(file_exists($path))->toBeTrue();
 
@@ -454,12 +566,42 @@ it('clears single log files for super admins', function (): void {
     $this->from(route('core-panel.logs.index', ['tab' => 'logs']))
         ->actingAs($user)
         ->delete(route('core-panel.log-files.clear', ['filename' => $filename]))
-        ->assertRedirect(route('core-panel.logs.index', ['tab' => 'logs']));
+        ->assertStatus(303)
+        ->assertRedirect(route('core-panel.logs.index', ['tab' => 'logs']))
+        ->assertSessionHas('success', __('page-log-files.file_cleared', ['name' => $filename]));
 
     expect(file_get_contents($path))->toBe('');
 
     File::delete($path);
 });
+
+it('does not report log file operations as successful when the filesystem operation fails', function (string $operation, string $message): void {
+    $file = new LogFileData(
+        name: 'test.log',
+        path: storage_path('logs/test.log'),
+        sizeBytes: 10,
+        modifiedAt: now(),
+        channelType: 'other',
+        isActive: false,
+        canDelete: true,
+        canClear: true,
+    );
+
+    $filesystem = File::partialMock();
+    $filesystem->shouldReceive('exists')->with($file->path)->once()->andReturnTrue();
+
+    if ($operation === 'clear') {
+        $filesystem->shouldReceive('put')->with($file->path, '')->once()->andReturnFalse();
+    } else {
+        $filesystem->shouldReceive('delete')->with($file->path)->once()->andReturnFalse();
+    }
+
+    expect(fn () => app(LogFileManager::class)->{$operation}($file))
+        ->toThrow(RuntimeException::class, $message);
+})->with([
+    'clear' => ['clear', 'The requested log file could not be cleared.'],
+    'delete' => ['delete', 'The requested log file could not be deleted.'],
+]);
 
 it('maps activity models without calling an undefined changes method', function (): void {
     $activity = Activity::query()->create([

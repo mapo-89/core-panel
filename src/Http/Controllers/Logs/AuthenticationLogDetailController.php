@@ -104,7 +104,7 @@ class AuthenticationLogDetailController extends Controller
             'expired' => 'expired',
             'logout' => 'logout',
             'revoked', 'revoked_other_sessions' => 'revoked',
-            default => 'successful',
+            default => ($properties['auth_method'] ?? null) === 'remember' ? 'restored' : 'successful',
         };
     }
 }

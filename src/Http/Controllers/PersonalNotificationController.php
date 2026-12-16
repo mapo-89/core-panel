@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CorePanel\Http\Controllers;
 
+use CorePanel\Http\Requests\UpdatePersonalNotificationPreferencesRequest;
 use CorePanel\Models\PersonalNotification;
 use CorePanel\Support\Notifications\PersonalNotifications;
 use Illuminate\Http\JsonResponse;
@@ -17,27 +18,42 @@ final class PersonalNotificationController
         $user = $request->user();
         abort_unless($service->available(), 404);
         $query = PersonalNotification::query()->where('user_id', (string) $user->getAuthIdentifier());
+        $filters = $request->validate([
+            'status' => ['sometimes', 'in:all,unread,read'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+        $unread = (clone $query)->whereNull('read_at')->count();
+        $hasRead = (clone $query)->whereNotNull('read_at')->exists();
+        match ($filters['status'] ?? 'all') {
+            'unread' => $query->whereNull('read_at'),
+            'read' => $query->whereNotNull('read_at'),
+            default => null,
+        };
+        $page = $query->latest()->orderByDesc('id')->paginate(30, ['id', 'event', 'payload', 'read_at', 'created_at'], 'page', (int) ($filters['page'] ?? 1));
 
         return response()->json([
             'preferences' => $service->preferences($user),
             'channels' => $service->channels(),
-            'unread' => (clone $query)->whereNull('read_at')->count(),
-            'items' => $query->latest()->limit(30)->get(['id', 'event', 'payload', 'read_at', 'created_at']),
+            'gotify' => $service->gotifyProfile($user),
+            'unread' => $unread,
+            'has_history' => $unread > 0 || $hasRead,
+            'has_read' => $hasRead,
+            'items' => $page->items(),
+            'pagination' => ['page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total(), 'per_page' => $page->perPage()],
         ])->header('Cache-Control', 'no-store');
     }
 
-    public function update(Request $request, PersonalNotifications $service): RedirectResponse
+    public function update(UpdatePersonalNotificationPreferencesRequest $request, PersonalNotifications $service): RedirectResponse
     {
         abort_unless($service->available(), 404);
-        $data = $request->validate([
-            'login' => ['required', 'array:in_app,mail'],
-            'login.in_app' => ['required', 'boolean'],
-            'login.mail' => ['required', 'boolean'],
-            'operational' => ['required', 'array:in_app,mail'],
-            'operational.in_app' => ['required', 'boolean'],
-            'operational.mail' => ['required', 'boolean'],
-        ]);
-        $service->save($request->user(), $data);
+
+        $service->save(
+            $request->user(),
+            $request->safe()->only(PersonalNotifications::EVENTS),
+            $request->validated('gotify_token'),
+            $request->boolean('clear_gotify_token'),
+            $request->validated('gotify_server'),
+        );
 
         return back();
     }
@@ -51,5 +67,30 @@ final class PersonalNotificationController
             ->whereNull('read_at')->update(['read_at' => now()]);
 
         return back();
+    }
+
+    public function destroy(Request $request, PersonalNotifications $service, string $notification): RedirectResponse
+    {
+        abort_unless($service->available(), 404);
+        $deleted = PersonalNotification::query()
+            ->where('user_id', (string) $request->user()->getAuthIdentifier())
+            ->whereNotNull('read_at')
+            ->whereKey($notification)
+            ->delete();
+
+        abort_unless($deleted === 1, 404);
+
+        return back(status: 303)->with('success', __('core-panel::notifications.deleted'));
+    }
+
+    public function destroyRead(Request $request, PersonalNotifications $service): RedirectResponse
+    {
+        abort_unless($service->available(), 404);
+        PersonalNotification::query()
+            ->where('user_id', (string) $request->user()->getAuthIdentifier())
+            ->whereNotNull('read_at')
+            ->delete();
+
+        return back(status: 303)->with('success', __('core-panel::notifications.deleted_read'));
     }
 }

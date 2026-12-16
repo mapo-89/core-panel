@@ -46,6 +46,7 @@ const tabSchema = computed<TabsSchema>(() => {
             componentProps: {
                 ...props.apiTab,
                 emptyMessage: 'page-developer.states.no_api_routes',
+                tab: 'api',
                 tabLabel: 'page-developer.tabs.api',
             },
             icon: 'sitemap',
@@ -61,6 +62,7 @@ const tabSchema = computed<TabsSchema>(() => {
             componentProps: {
                 ...props.webTab,
                 emptyMessage: 'page-developer.states.no_web_routes',
+                tab: 'web',
                 tabLabel: 'page-developer.tabs.web',
             },
             icon: 'globe',
@@ -76,6 +78,7 @@ const tabSchema = computed<TabsSchema>(() => {
             componentProps: {
                 ...props.serviceTab,
                 emptyMessage: 'page-developer.states.no_service_routes',
+                tab: 'service',
                 tabLabel: 'page-developer.tabs.service',
             },
             icon: 'bolt',

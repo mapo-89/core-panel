@@ -8,6 +8,8 @@ use Carbon\CarbonImmutable;
 
 final readonly class LogEntryFilter
 {
+    public const MAX_PER_PAGE = 200;
+
     /**
      * @param  list<string>|null  $levels
      */
@@ -43,7 +45,7 @@ final readonly class LogEntryFilter
                 ? trim($input['keyword'])
                 : null,
             levels: $levels === [] ? null : $levels,
-            perPage: max(1, min((int) ($input['per_page'] ?? 100), 200)),
+            perPage: max(1, min((int) ($input['per_page'] ?? 100), self::MAX_PER_PAGE)),
             to: is_string($input['to'] ?? null) && $input['to'] !== ''
                 ? CarbonImmutable::parse($input['to'])
                 : null,

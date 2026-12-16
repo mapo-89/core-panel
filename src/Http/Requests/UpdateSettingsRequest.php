@@ -73,6 +73,10 @@ final class UpdateSettingsRequest extends FormRequest
             ->all();
 
         foreach ((array) $group['fields'] as $key => $field) {
+            if (($field['optional'] ?? false) && ! $this->has("values.{$key}")) {
+                continue;
+            }
+
             $valueRules = $field['rules'] ?? ['nullable'];
 
             if ((string) $this->route('group') === 'i18n'

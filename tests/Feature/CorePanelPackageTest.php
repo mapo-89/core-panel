@@ -2838,7 +2838,8 @@ it('renders user management with a reference-style datatable shell and a table-o
         ->and($appIconContents)->toContain('columns: Columns3')
         ->and($appIconContents)->toContain('sitemap: Workflow')
         ->and($paginationContents)->toContain('class="cp-datatable-pagination"')
-        ->and($paginationContents)->toContain(':rows-per-page-options="[10, 20, 50, 100]"')
+        ->and($paginationContents)->toContain('const values = [10, 20, 50, 100]')
+        ->and($paginationContents)->toContain("trans('table-builder.labels.all')")
         ->and($corePanelPluginContents)->toContain("import Tooltip from 'primevue/tooltip'")
         ->and($corePanelPluginContents)->toContain("app.directive('tooltip', Tooltip)")
         ->and($datatableThemeContents)->toContain('--cp-datatable-sticky-head-height: 0px;')
@@ -3425,7 +3426,6 @@ it('ships the consolidated developer area with tabbed activity, authentication, 
     $developer = file_get_contents(__DIR__.'/../../resources/js/pages/Admin/Logs/Index.vue');
     $logFilePage = file_get_contents(__DIR__.'/../../resources/js/pages/Admin/Logs/File.vue');
     $adminMenu = file_get_contents(__DIR__.'/../../resources/js/composables/useAdminMenu.ts');
-    $logsController = file_get_contents(__DIR__.'/../../src/Http/Controllers/Logs/LogController.php');
     $activityTab = file_get_contents(__DIR__.'/../../resources/js/pages/Admin/Logs/components/ActivityLogsTab.vue');
     $activityDetail = file_get_contents(__DIR__.'/../../resources/js/pages/Admin/Logs/components/ActivityLogDetail.vue');
     $authenticationTab = file_get_contents(__DIR__.'/../../resources/js/pages/Admin/Logs/components/AuthenticationLogsTab.vue');
@@ -3457,8 +3457,6 @@ it('ships the consolidated developer area with tabbed activity, authentication, 
         ->and($activityTab)->toContain("import LogUserAvatar from '@core-panel/pages/Admin/Logs/components/LogUserAvatar.vue'")
         ->and($activityTab)->toContain('row.causerAvatarUrl ?? null')
         ->and($activityDetail)->toContain("import LogUserAvatar from '@core-panel/pages/Admin/Logs/components/LogUserAvatar.vue'")
-        ->and($logsController)->toContain('$request->has(\'per_page\')')
-        ->and($logsController)->toContain('$request->has(\'sort\')')
         ->and($authenticationTab)->toContain("import authenticationLogs from '@/routes/core-panel/authentication-logs'")
         ->and($authenticationTab)->toContain("import LogUserAvatar from '@core-panel/pages/Admin/Logs/components/LogUserAvatar.vue'")
         ->and($authenticationTab)->toContain('formatAuthenticationDeviceLabel')

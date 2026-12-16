@@ -33,6 +33,7 @@ return [
     ],
     'methods' => [
         'form' => 'Login form',
+        'remember' => 'Session restored',
         'socialite' => 'Social login',
         'socialite_provider' => 'Login via :provider',
     ],
@@ -41,6 +42,7 @@ return [
         'expired' => 'Session expired',
         'failed' => 'Failed',
         'logout' => 'Signed out',
+        'restored' => 'Restored',
         'revoked' => 'Session revoked',
         'successful' => 'Active',
     ],

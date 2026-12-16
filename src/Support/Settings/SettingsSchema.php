@@ -20,6 +20,7 @@ final class SettingsSchema
      *         is_public:bool,
      *         is_localized:bool,
      *         options?:list<array{label:string,value:mixed}>,
+     *         optional?:bool,
      *         rules:list<mixed>
      *     }>
      * }>
@@ -311,6 +312,16 @@ final class SettingsSchema
                         'label' => __('core-panel::settings.fields.app_subtitle'),
                         'rules' => ['nullable', 'string', 'max:255'],
                         'type' => 'text',
+                    ],
+                    'pwa_install_button' => [
+                        'default' => (bool) config('pwa.install-button', false),
+                        'help' => __('core-panel::settings.help.pwa_install_button'),
+                        'is_localized' => false,
+                        'is_public' => true,
+                        'label' => __('core-panel::settings.fields.pwa_install_button'),
+                        'optional' => true,
+                        'rules' => ['required', 'boolean'],
+                        'type' => 'boolean',
                     ],
                     'timezone' => [
                         'default' => (string) config('core-panel.runtime_timezone', 'UTC'),

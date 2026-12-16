@@ -7,6 +7,7 @@ import type {
     DataTableAction,
     DataTableActionTarget,
     DataTableColumn,
+    DataTablePageSize,
     DataTableRow,
     DataTableSchema,
     DataTableState,
@@ -15,6 +16,7 @@ import type {
 type DataTableReloadOptions = {
     mode?: MaybeRefOrGetter<'local' | 'remote' | undefined>
     only?: string[]
+    tab?: MaybeRefOrGetter<string | undefined>
 }
 
 type PageLike = {
@@ -37,6 +39,24 @@ function normalizeUrl(url: string): string {
     const [path = ''] = url.split('?')
 
     return path.startsWith('/') ? path : `/${path}`
+}
+
+function extraQuery(url: string): Record<string, string> {
+    const [, query = ''] = url.split('?')
+    const reserved = [
+        'columns',
+        'page',
+        'per_page',
+        'search',
+        'sort',
+        'tab',
+        'filter',
+    ]
+    return Object.fromEntries(
+        [...new URLSearchParams(query).entries()].filter(
+            ([key]) => !reserved.includes(key) && !key.startsWith('filter['),
+        ),
+    )
 }
 
 function currentTab(url: string): string | undefined {
@@ -71,7 +91,15 @@ export function useDataTable(
     const sort = ref(currentSchema.value.state.sort ?? '')
     const isLoading = ref(false)
     const currentPage = ref(currentSchema.value.pagination.page ?? 1)
-    const perPage = ref(currentSchema.value.pagination.perPage ?? 10)
+    function remotePageSize(): DataTablePageSize {
+        const pagination = currentSchema.value.pagination
+        return pagination.showAll ? 'all' : (pagination.perPage ?? 10)
+    }
+    const perPage = ref<DataTablePageSize>(
+        isLocal.value
+            ? (currentSchema.value.pagination.perPage ?? 10)
+            : remotePageSize(),
+    )
 
     let searchDebounce: ReturnType<typeof setTimeout> | null = null
 
@@ -247,14 +275,20 @@ export function useDataTable(
         })
     })
 
+    const localPageSize = computed(() =>
+        perPage.value === 'all'
+            ? Math.max(1, localRows.value.length)
+            : perPage.value,
+    )
+
     const rows = computed(() => {
         if (!isLocal.value) {
             return currentSchema.value.rows
         }
 
-        const start = (currentPage.value - 1) * perPage.value
+        const start = (currentPage.value - 1) * localPageSize.value
 
-        return localRows.value.slice(start, start + perPage.value)
+        return localRows.value.slice(start, start + localPageSize.value)
     })
 
     const pagination = computed(() => {
@@ -264,19 +298,32 @@ export function useDataTable(
 
         const total = localRows.value.length
         const from =
-            total === 0 ? null : (currentPage.value - 1) * perPage.value + 1
+            total === 0
+                ? null
+                : (currentPage.value - 1) * localPageSize.value + 1
         const to =
             total === 0
                 ? null
-                : Math.min(currentPage.value * perPage.value, total)
+                : Math.min(currentPage.value * localPageSize.value, total)
 
         return {
             from,
-            lastPage: Math.max(1, Math.ceil(total / perPage.value)),
+            lastPage: Math.max(1, Math.ceil(total / localPageSize.value)),
             page: currentPage.value,
-            perPage: perPage.value,
+            perPage: localPageSize.value,
+            showAll: perPage.value === 'all',
+            canShowAll: true,
             to,
             total,
+        }
+    })
+
+    watch(localRows, (nextRows) => {
+        if (isLocal.value) {
+            currentPage.value = Math.min(
+                currentPage.value,
+                Math.max(1, Math.ceil(nextRows.length / localPageSize.value)),
+            )
         }
     })
 
@@ -313,8 +360,9 @@ export function useDataTable(
         router.get(
             normalizeUrl(page.url),
             {
+                ...extraQuery(page.url),
                 columns: nextState.visibleColumns.join(','),
-                tab: currentTab(page.url),
+                tab: toValue(options.tab) ?? currentTab(page.url),
                 filter: nextState.filters as Record<
                     string,
                     FormDataConvertible
@@ -360,11 +408,12 @@ export function useDataTable(
         })
     }
 
-    function setPage(event: { page: number; rows: number }): void {
+    function setPage(event: { page: number; rows: DataTablePageSize }): void {
         perPage.value = event.rows
+        const nextPage = event.rows === 'all' ? 1 : event.page + 1
 
         if (isLocal.value) {
-            currentPage.value = event.page + 1
+            currentPage.value = nextPage
 
             return
         }
@@ -374,10 +423,11 @@ export function useDataTable(
         router.get(
             normalizeUrl(page.url),
             {
+                ...extraQuery(page.url),
                 columns: visibleColumns.value.join(','),
-                tab: currentTab(page.url),
+                tab: toValue(options.tab) ?? currentTab(page.url),
                 filter: filters.value as Record<string, FormDataConvertible>,
-                page: event.page + 1,
+                page: nextPage,
                 per_page: event.rows,
                 search: search.value || undefined,
                 sort: sort.value || undefined,
@@ -511,8 +561,7 @@ export function useDataTable(
         return {
             method:
                 (action.meta?.method as
-                    | DataTableActionTarget['method']
-                    | undefined) ?? 'get',
+                    DataTableActionTarget['method'] | undefined) ?? 'get',
             url: template.replace('{id}', String(row.id)),
         }
     }
@@ -533,8 +582,10 @@ export function useDataTable(
                     : currentSchema.value.columns
                           .filter((column) => column.visible)
                           .map((column) => column.key)
-            currentPage.value = nextPagination.page ?? 1
-            perPage.value = nextPagination.perPage ?? 10
+            if (!isLocal.value) {
+                currentPage.value = nextPagination.page ?? 1
+                perPage.value = remotePageSize()
+            }
         },
     )
 

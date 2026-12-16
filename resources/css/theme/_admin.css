@@ -35,6 +35,10 @@
     overflow: visible;
 }
 
+.cp-section--sticky-table {
+    overflow: clip;
+}
+
 .cp-card {
     background: var(--cp-surface-panel);
     border: 1px solid
@@ -372,9 +376,16 @@
     color: var(--cp-text-primary);
 }
 
+/* Settings tabs that contain multiple section cards need spacing, not another card. */
+.cp-settings-card-stack {
+    display: grid;
+    min-width: 0;
+    gap: var(--cp-density-section-gap, 1.25rem);
+}
+
 .cp-settings-general-tab {
     display: grid;
-    gap: 1rem;
+    gap: var(--cp-density-section-gap, 1.25rem);
 }
 
 .cp-settings-general-tab__logo-copy {

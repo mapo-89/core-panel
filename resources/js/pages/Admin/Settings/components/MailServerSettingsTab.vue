@@ -62,16 +62,16 @@ function sendTest(): void {
 </script>
 
 <template>
-    <div
-        class="cp-side-tabs__panel-surface cp-side-tabs__panel-surface--spacious min-w-0 max-w-full max-sm:p-3!"
-    >
+    <div class="cp-settings-card-stack min-w-0 max-w-full">
         <form
             class="cp-section cp-section--sticky-actions min-w-0"
             @submit.prevent="save"
         >
-            <div class="cp-section__header max-sm:p-3!">
+            <div class="cp-section__header">
                 <div class="grid gap-1">
-                    <h2 class="text-lg font-semibold">
+                    <h2
+                        class="text-lg font-semibold text-[var(--cp-text-primary)]"
+                    >
                         {{ $t('mail_server.title') }}
                     </h2>
                     <p class="text-sm text-[var(--cp-text-muted)]">
@@ -79,7 +79,7 @@ function sendTest(): void {
                     </p>
                 </div>
             </div>
-            <div class="cp-section__body grid min-w-0 gap-4 max-sm:p-3!">
+            <div class="cp-section__body grid min-w-0 gap-4">
                 <div class="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
                     <div class="grid min-w-0 content-start gap-2">
                         <label for="smtp-host">{{
@@ -252,11 +252,20 @@ function sendTest(): void {
                 </div>
             </div>
         </form>
-        <form class="cp-section mt-4 min-w-0" @submit.prevent="sendTest">
-            <div class="cp-section__body grid min-w-0 gap-4 max-sm:p-3!">
-                <p class="text-sm text-[var(--cp-text-muted)]">
-                    {{ $t('mail_server.test_hint') }}
-                </p>
+        <form class="cp-section min-w-0" @submit.prevent="sendTest">
+            <div class="cp-section__header">
+                <div class="grid gap-1">
+                    <h2
+                        class="text-lg font-semibold text-[var(--cp-text-primary)]"
+                    >
+                        {{ $t('mail_server.test') }}
+                    </h2>
+                    <p class="text-sm text-[var(--cp-text-muted)]">
+                        {{ $t('mail_server.test_hint') }}
+                    </p>
+                </div>
+            </div>
+            <div class="cp-section__body grid min-w-0 gap-4">
                 <p
                     v-if="!settings?.configured"
                     class="text-sm text-[var(--cp-text-muted)]"

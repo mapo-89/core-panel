@@ -33,9 +33,13 @@ export type DataTableAction = {
     target?: DataTableActionTarget | null
 }
 
+export type DataTablePageSize = number | 'all'
+
 export type DataTablePagination = {
     page: number
     perPage: number
+    showAll?: boolean
+    canShowAll?: boolean
     total: number
     lastPage: number
     from: number | null

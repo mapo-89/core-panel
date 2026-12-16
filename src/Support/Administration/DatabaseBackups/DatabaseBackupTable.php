@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CorePanel\Support\Administration\DatabaseBackups;
 
+use CorePanel\Support\TableBuilder\PageSize;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -38,8 +39,8 @@ final readonly class DatabaseBackupTable
             )
             ->values();
 
-        $perPage = max(1, min(100, $request->integer('per_page', 10)));
         $total = $sortedBackups->count();
+        $perPage = PageSize::resolve($request->query('per_page'), 10, total: $total);
         $lastPage = max(1, (int) ceil($total / $perPage));
         $page = max(1, min($lastPage, $request->integer('page', 1)));
         $pageBackups = $sortedBackups->forPage($page, $perPage)->values();
@@ -54,6 +55,7 @@ final readonly class DatabaseBackupTable
                     'lastPage' => $lastPage,
                     'page' => $page,
                     'perPage' => $perPage,
+                    ...PageSize::state($request->query('per_page'), $total),
                     'to' => $total === 0 ? null : min($page * $perPage, $total),
                     'total' => $total,
                 ],

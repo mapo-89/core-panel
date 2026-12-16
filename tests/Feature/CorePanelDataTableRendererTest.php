@@ -18,7 +18,7 @@ it('ships a datatable composable that triggers inertia requests for sorting', fu
     expect($composable)->toContain('router.get(')
         ->and($composable)->toContain('function setSort')
         ->and($composable)->toContain('sort: nextState.sort || undefined')
-        ->and($composable)->toContain('tab: currentTab(page.url)')
+        ->and($composable)->toContain('tab: toValue(options.tab) ?? currentTab(page.url)')
         ->and($renderer)->toContain('@sort="handleSort"');
 });
 

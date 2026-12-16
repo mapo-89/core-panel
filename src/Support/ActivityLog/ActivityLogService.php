@@ -8,6 +8,7 @@ use CorePanel\Domain\ActivityLog\DTOs\ActivityLogData;
 use CorePanel\Support\Query\AllowedQuery;
 use CorePanel\Support\Query\QueryBuilderAdapter;
 use CorePanel\Support\RequiresPackage;
+use CorePanel\Support\TableBuilder\PageSize;
 use CorePanel\Support\Users\UserModelManager;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -108,8 +109,8 @@ class ActivityLogService
         }
 
         $query = $this->query($request);
-        $perPage = max(1, (int) $request->integer('per_page', 15));
-        $paginator = $query->paginate(min($perPage, 100))->appends($request->query());
+        $size = $request->query('per_page');
+        $paginator = $query->paginate(PageSize::forQuery($size, 10), page: PageSize::isAll($size) ? 1 : null)->appends($request->query());
 
         return new PaginationLengthAwarePaginator(
             collect($paginator->items())
@@ -293,8 +294,9 @@ class ActivityLogService
             $descending,
         )->values();
 
-        $page = max(1, (int) $request->integer('page', 1));
-        $perPage = min(max(1, (int) $request->integer('per_page', 15)), 100);
+        $size = $request->query('per_page');
+        $page = PageSize::isAll($size) ? 1 : max(1, (int) $request->integer('page', 1));
+        $perPage = PageSize::resolve($size, 10, total: $records->count());
         $slice = $records->forPage($page, $perPage)->values();
 
         return new PaginationLengthAwarePaginator(

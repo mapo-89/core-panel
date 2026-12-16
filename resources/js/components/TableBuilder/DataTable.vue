@@ -37,6 +37,7 @@ const props = defineProps<{
     only?: string[]
     schema: DataTableSchema
     surfaceClass?: string
+    tab?: string
 }>()
 
 const slots = useSlots()
@@ -46,6 +47,7 @@ const tableSurfaceRef = ref<HTMLElement | null>(null)
 const table = useDataTable(() => props.schema, {
     mode: () => props.mode,
     only: props.only,
+    tab: () => props.tab,
 })
 
 const sortField = computed(() => table.sort.value.replace(/^-/, ''))
@@ -682,6 +684,7 @@ watch(
         <TablePagination
             class="mt-4"
             :pagination="table.pagination.value"
+            :disabled="isBusy"
             @page="table.setPage"
         />
     </section>

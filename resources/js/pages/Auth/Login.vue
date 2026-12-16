@@ -60,6 +60,8 @@ function translateLoginError(
 }
 
 function submit(): void {
+    if (form.processing) return
+
     clearTranslatedAuthErrors()
     form.clearErrors()
 

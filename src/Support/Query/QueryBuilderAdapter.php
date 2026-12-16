@@ -6,6 +6,7 @@ namespace CorePanel\Support\Query;
 
 use CorePanel\Support\Query\Filters\GlobalSearchFilter;
 use CorePanel\Support\RequiresPackage;
+use CorePanel\Support\TableBuilder\PageSize;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -164,9 +165,13 @@ final class QueryBuilderAdapter
      * @param  Builder<TModel>  $query
      * @return LengthAwarePaginator<int, TModel>
      */
-    public function paginate(Builder $query, Request $request): LengthAwarePaginator
+    public function paginate(Builder $query, Request $request, bool $allowAll = false): LengthAwarePaginator
     {
         $builder = $this->for($query, $request);
+        if ($allowAll && PageSize::isAll($request->query('per_page'))) {
+            return $builder->paginate(PageSize::forQuery('all', $this->perPage, $this->maxPerPage), page: 1)->appends($request->query());
+        }
+
         $perPage = max(1, (int) $request->integer('per_page', $this->perPage));
 
         if ($this->maxPerPage !== null) {

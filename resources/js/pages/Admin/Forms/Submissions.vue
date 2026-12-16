@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import TablePagination from '@core-panel/components/TableBuilder/TablePagination.vue'
+import type { DataTablePageSize } from '@core-panel/components/TableBuilder/types'
 import { trans } from 'laravel-vue-i18n'
 
 import forms from '@/routes/core-panel/forms'
@@ -17,7 +19,13 @@ const props = defineProps<{
             attachments: Array<{ id: string; name: string }>
         }
     >
-    pagination: { currentPage: number; perPage: number; total: number }
+    pagination: {
+        currentPage: number
+        perPage: number
+        total: number
+        showAll?: boolean
+        canShowAll?: boolean
+    }
     table: {
         columns: Array<{
             key: string
@@ -29,7 +37,30 @@ const props = defineProps<{
 
 const loading = ref(false)
 
-function loadPage(page: number, perPage: number): void {
+const paginationState = computed(() => ({
+    page: props.pagination.currentPage,
+    perPage: props.pagination.perPage,
+    showAll: props.pagination.showAll,
+    canShowAll: props.pagination.canShowAll,
+    total: props.pagination.total,
+    lastPage: Math.max(
+        1,
+        Math.ceil(props.pagination.total / props.pagination.perPage),
+    ),
+    from:
+        props.pagination.total === 0
+            ? null
+            : (props.pagination.currentPage - 1) * props.pagination.perPage + 1,
+    to:
+        props.pagination.total === 0
+            ? null
+            : Math.min(
+                  props.pagination.total,
+                  props.pagination.currentPage * props.pagination.perPage,
+              ),
+}))
+
+function loadPage(page: number, perPage: DataTablePageSize): void {
     loading.value = true
     router.get(
         forms.submissions.index.url(props.form.id, {
@@ -90,13 +121,7 @@ function loadPage(page: number, perPage: number): void {
                     :value="submissions"
                     data-key="id"
                     lazy
-                    paginator
-                    :first="(pagination.currentPage - 1) * pagination.perPage"
-                    :rows="pagination.perPage"
-                    :total-records="pagination.total"
                     :loading="loading"
-                    :rows-per-page-options="[10, 25, 50, 100]"
-                    @page="loadPage($event.page, $event.rows)"
                 >
                     <Column field="id" :header="trans('forms.columns.id')" />
                     <Column
@@ -133,6 +158,11 @@ function loadPage(page: number, perPage: number): void {
                         </template>
                     </Column>
                 </DataTable>
+                <TablePagination
+                    :pagination="paginationState"
+                    :disabled="loading"
+                    @page="loadPage($event.page, $event.rows)"
+                />
             </div>
         </div>
     </AppLayout>

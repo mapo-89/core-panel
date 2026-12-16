@@ -47,6 +47,7 @@ class LogFileController extends Controller
             'initialEntries' => $result['entries'],
             'initialEof' => $result['eof'],
             'initialNextCursor' => $result['next_cursor'],
+            'maxPageSize' => LogEntryFilter::MAX_PER_PAGE,
         ]);
     }
 }

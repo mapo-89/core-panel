@@ -63,6 +63,7 @@ final readonly class CorePanelSharedProps
                 'apiToken' => fn (): ?string => $request->session()->get('apiToken'),
                 'error' => fn (): ?string => $request->session()->get('error'),
                 'info' => fn (): ?string => $request->session()->get('info'),
+                'notificationTest' => fn (): ?array => $request->session()->get('notificationTest'),
                 'socialAvatarPrompt' => fn (): ?array => $request->session()->get('page-auth.socialite.pending-avatar-sync'),
                 'status' => fn (): ?string => $request->session()->get('status'),
                 'success' => fn (): ?string => $request->session()->get('success'),

@@ -9,6 +9,7 @@ use CorePanel\Domain\File\DTOs\FileData;
 use CorePanel\Models\ManagedFile;
 use CorePanel\Support\Media\MediaService;
 use CorePanel\Support\Settings\SettingsRepository;
+use CorePanel\Support\TableBuilder\PageSize;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
@@ -28,6 +29,7 @@ final class FileController extends Controller
         Gate::authorize('viewAny', ManagedFile::class);
         $files = $this->listFiles->execute($request);
         $filePayload = $files->toArray();
+        $filePayload += PageSize::state($request->query('per_page'), $files->total());
         $filePayload['data'] = $files->getCollection()
             ->map(fn (ManagedFile $file): array => $this->fileData($request, $file))
             ->all();

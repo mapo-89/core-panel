@@ -36,6 +36,6 @@ class LogFileDestroyController extends Controller
 
         $this->manager->delete($file);
 
-        return back(status: 303);
+        return back(status: 303)->with('success', __('page-log-files.file_deleted', ['name' => $file->name]));
     }
 }
