@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 import { trans } from 'laravel-vue-i18n'
 import RolesOverviewPanel from '@core-panel/pages/Admin/Access/components/RolesOverviewPanel.vue'
@@ -30,6 +30,7 @@ defineProps<{
 
 const { can, hasRole } = useCan()
 const dialog = useDialog()
+const rolesOverview = ref<InstanceType<typeof RolesOverviewPanel> | null>(null)
 const canResyncManagedRoles = computed(
     () => hasRole('super-admin') && can('roles.update'),
 )
@@ -100,7 +101,8 @@ function resyncManagedRoles(): void {
                     class="gap-2"
                     outlined
                     severity="secondary"
-                    @click="router.visit(roleRoutes.matrix.url())"
+                    :disabled="!roles.length"
+                    @click="rolesOverview?.openPermissionsDialog()"
                 >
                     <AppIcon name="shield" />
                     <span>{{ $t('page-roles.matrix') }}</span>
@@ -109,6 +111,7 @@ function resyncManagedRoles(): void {
         </template>
 
         <RolesOverviewPanel
+            ref="rolesOverview"
             :default-roles="defaultRoles"
             :permission-defaults="permissionDefaults"
             :permission-groups="permissionGroups"

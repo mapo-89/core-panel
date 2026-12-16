@@ -48,6 +48,7 @@ return [
         'change_appearance' => 'Change appearance',
         'change_language' => 'Change language',
         'client' => 'Client',
+        'close' => 'Close',
         'confirm' => 'Confirm',
         'connected' => 'Connected',
         'continue' => 'Continue',

@@ -2919,7 +2919,6 @@ it('renders user management with a reference-style datatable shell and a table-o
         ->and($rolesOverviewContents)->toContain("localSortType: 'date'")
         ->and($rolesOverviewContents)->not->toContain('{{ $t(\'page-roles.new_role\') }}')
         ->and($rolesOverviewContents)->not->toContain('{{ $t(\'page-roles.resync\') }}')
-        ->and($rolesOverviewContents)->toContain('openEditRoleDialog(row as RoleRecord)')
         ->and($rolesOverviewContents)->toContain('confirmDeleteRole(row as RoleRecord)');
 });
 
@@ -3034,6 +3033,35 @@ it('uses wayfinder-driven permission management endpoints in the roles page', fu
         ->and($overviewContents)->not->toContain('AssignUserRoleController')
         ->and($matrixContents)->not->toContain('permissionRoutes')
         ->and($matrixContents)->not->toContain('AssignUserRoleController');
+});
+
+it('uses the same permission editor dialog for roles and user groups', function (): void {
+    $roles = file_get_contents(__DIR__.'/../../resources/js/pages/Admin/Roles/Matrix.vue');
+    $index = file_get_contents(__DIR__.'/../../resources/js/pages/Admin/Roles/Index.vue');
+    $overview = file_get_contents(__DIR__.'/../../resources/js/pages/Admin/Access/components/RolesOverviewPanel.vue');
+    $groups = file_get_contents(__DIR__.'/../../resources/js/pages/Admin/Users/components/UserGroupsTab.vue');
+    $dialog = file_get_contents(__DIR__.'/../../resources/js/components/Dialogs/PermissionMatrixDialog.vue');
+
+    expect($roles)->toContain('<PermissionMatrix', 'v-model="form.permissions"')
+        ->and($index)->toContain('rolesOverview?.openPermissionsDialog()')
+        ->and($overview)->toContain(
+            'openPermissionsDialog(row as RoleRecord)',
+            'dialog.open(PermissionMatrixDialog',
+            'roleRoutes.permissions.sync(entry.id)',
+        )
+        ->and($groups)->toContain(
+            'dialog.open(PermissionMatrixDialog',
+            'selectedPermissions: userGroup.permissions ?? []',
+            'userGroupRoutes.permissions.update(userGroup.id)',
+        )
+        ->and($dialog)->toContain(
+            '<PermissionMatrix',
+            'v-model="form.permissions"',
+            ':permissions="visiblePermissions"',
+            'form.submit(target.value.save',
+            '@keydown.enter.prevent',
+            'const permissionsChanged = computed(',
+        );
 });
 
 it('uses wayfinder-driven file management endpoints in the files page', function (): void {

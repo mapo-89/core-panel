@@ -98,6 +98,10 @@ export type PermissionRecord = {
     group: string
     label: string
     guardName: string
+    resource?: string | null
+    ability?: string | null
+    resourceLabel?: string | null
+    abilityLabel?: string | null
 }
 
 export type AssignableUser = {

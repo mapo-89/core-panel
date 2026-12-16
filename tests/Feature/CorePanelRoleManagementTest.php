@@ -64,6 +64,44 @@ it('retains string-signature custom role models on Permission 7', function (): v
     expect($model::findByName('legacy-host-role', 'web')->getKey())->toBe($role->getKey());
 });
 
+it('provides complete resource and ability labels to the role matrix', function (): void {
+    config()->set('core-panel.user_model', FakeUser::class);
+    config()->set('core-panel-access.display_names.resources', [
+        'reports.internal' => ['en' => 'Reports - Internal'],
+        'reports.external' => ['en' => 'Reports - External'],
+    ]);
+    config()->set('core-panel-access.display_names.abilities', [
+        'review.external' => ['en' => 'Review - External'],
+    ]);
+    $user = FakeUser::query()->create([
+        'email' => 'role-matrix-labels@example.test',
+        'first_name' => 'Role',
+        'last_name' => 'Manager',
+        'password' => Hash::make('secret-password'),
+    ]);
+    Permission::findOrCreate('reports.internal.review.external', 'web');
+    Permission::findOrCreate('reports.external.review.external', 'web');
+
+    $response = $this->actingAs($user)
+        ->get(route('core-panel.roles.index'), ['X-Inertia' => 'true'])
+        ->assertOk();
+    $permissions = collect($response->json('props.permissions'))->keyBy('name');
+
+    expect($permissions->get('reports.internal.review.external'))->toMatchArray([
+        'resource' => 'reports.internal',
+        'resourceLabel' => 'Reports - Internal',
+        'ability' => 'review.external',
+        'abilityLabel' => 'Review - External',
+        'label' => 'Reports - Internal - Review - External',
+    ])->and($permissions->get('reports.external.review.external'))->toMatchArray([
+        'resource' => 'reports.external',
+        'resourceLabel' => 'Reports - External',
+        'ability' => 'review.external',
+        'abilityLabel' => 'Review - External',
+        'label' => 'Reports - External - Review - External',
+    ]);
+});
+
 it('syncs selected permissions when storing a role', function (): void {
     $user = FakeUser::query()->create([
         'email' => 'roles-store@example.test',
@@ -158,6 +196,32 @@ it('syncs an empty permission list when updating a role without selections', fun
 
     expect($role->getAttribute('name'))->toBe('reviewer')
         ->and($role->permissions)->toHaveCount(0);
+});
+
+it('saves permission changes from the roles overview without changing the role name', function (): void {
+    $user = FakeUser::query()->create([
+        'email' => 'roles-dialog@example.test',
+        'first_name' => 'Role',
+        'last_name' => 'Editor',
+        'password' => Hash::make('secret-password'),
+    ]);
+    $role = Role::findOrCreate('matrix-auditor', 'web');
+    Permission::findOrCreate('users.view', 'web');
+    Permission::findOrCreate('users.update', 'web');
+    $role->givePermissionTo('users.view');
+
+    $this->actingAs($user)
+        ->from(route('core-panel.roles.index'))
+        ->post(route('core-panel.roles.permissions.sync', $role->getKey()), [
+            'permissions' => ['users.update'],
+        ])
+        ->assertRedirect(route('core-panel.roles.index'))
+        ->assertSessionHas('status', trans('core-panel::page-roles.roles.permissions_updated'));
+
+    $role->refresh()->load('permissions');
+
+    expect($role->getAttribute('name'))->toBe('matrix-auditor')
+        ->and($role->permissions->pluck('name')->all())->toBe(['users.update']);
 });
 
 it('resolves nested role and permission translation keys for status flashes', function (): void {

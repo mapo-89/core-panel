@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
+import { trans } from 'laravel-vue-i18n'
+import { useDialog } from 'primevue/usedialog'
 
 import AppIcon from '@core-panel/components/AppIcon.vue'
 import ConfirmActionDialog from '@core-panel/components/Dialogs/ConfirmActionDialog.vue'
+import PermissionMatrixDialog from '@core-panel/components/Dialogs/PermissionMatrixDialog.vue'
 import { useCan } from '@core-panel/composables/useCan'
 import { useDateTime } from '@core-panel/composables/useDateTime'
 import roleRoutes from '@/routes/core-panel/roles'
@@ -34,6 +37,7 @@ const props = withDefaults(
 )
 
 const { can } = useCan()
+const dialog = useDialog()
 const { formatDateTime } = useDateTime()
 const deleteDialogVisible = ref(false)
 const pendingDeleteRole = ref<RoleRecord | null>(null)
@@ -154,12 +158,39 @@ function refresh(): void {
     })
 }
 
-function openEditRoleDialog(role: RoleRecord): void {
-    const matrixUrl = roleRoutes.matrix.url()
-    const glue = matrixUrl.includes('?') ? '&' : '?'
+function openPermissionsDialog(role?: RoleRecord): void {
+    const roles = role ? [role] : roleRows.value
+    if (!roles.length) return
 
-    router.visit(`${matrixUrl}${glue}role=${encodeURIComponent(role.id)}`)
+    dialog.open(PermissionMatrixDialog, {
+        data: {
+            targets: roles.map((entry) => ({
+                id: entry.id,
+                label: entry.displayLabel ?? entry.name,
+                selectedPermissions: entry.permissions,
+                guardName: entry.guardName,
+                save: canUpdateRole.value
+                    ? roleRoutes.permissions.sync(entry.id)
+                    : undefined,
+            })),
+            description: trans('page-roles.matrix_description'),
+            permissions: props.permissions,
+            permissionGroups: props.permissionGroups,
+            onSaved: refresh,
+        },
+        props: {
+            header: role
+                ? trans('page-roles.matrix_role_title', {
+                      name: role.displayLabel ?? role.name,
+                  })
+                : trans('page-roles.matrix'),
+            modal: true,
+            style: { width: 'min(72rem, 94vw)' },
+        },
+    })
 }
+
+defineExpose({ openPermissionsDialog })
 
 function confirmDeleteRole(role: RoleRecord): void {
     pendingDeleteRole.value = role
@@ -294,7 +325,7 @@ function headline(value: string): string {
                         class="cp-datatable__action-button"
                         outlined
                         severity="secondary"
-                        @click="openEditRoleDialog(row as RoleRecord)"
+                        @click="openPermissionsDialog(row as RoleRecord)"
                     >
                         <AppIcon name="pencil" />
                     </Button>

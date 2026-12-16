@@ -48,6 +48,7 @@ return [
         'change_appearance' => 'Darstellung wechseln',
         'change_language' => 'Sprache wechseln',
         'client' => 'Client',
+        'close' => 'Schließen',
         'confirm' => 'Bestätigen',
         'connected' => 'Verbunden',
         'continue' => 'Weiter',

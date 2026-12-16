@@ -8,7 +8,7 @@ import { useDialog } from 'primevue/usedialog'
 import AppIcon from '@core-panel/components/AppIcon.vue'
 import ConfirmActionDialog from '@core-panel/components/Dialogs/ConfirmActionDialog.vue'
 import { useDateTime } from '@core-panel/composables/useDateTime'
-import UserGroupPermissionsDialog from '@core-panel/pages/Admin/UserGroups/components/UserGroupPermissionsDialog.vue'
+import PermissionMatrixDialog from '@core-panel/components/Dialogs/PermissionMatrixDialog.vue'
 import UserGroupForm from '@core-panel/pages/Admin/UserGroups/components/UserGroupForm.vue'
 import userGroupRoutes from '@/routes/core-panel/user-groups'
 import TableBuilderDataTable from '@core-panel/components/TableBuilder/DataTable.vue'
@@ -138,9 +138,17 @@ function openEditDialog(userGroup: UserGroupRecord): void {
 }
 
 function openPermissionsDialog(userGroup: UserGroupRecord): void {
-    dialog.open(UserGroupPermissionsDialog, {
+    dialog.open(PermissionMatrixDialog, {
         data: {
-            userGroup,
+            targets: [
+                {
+                    id: userGroup.id,
+                    label: userGroup.name,
+                    selectedPermissions: userGroup.permissions ?? [],
+                    save: userGroupRoutes.permissions.update(userGroup.id),
+                },
+            ],
+            description: trans('page-user-groups.permissions_description'),
             permissions: props.permissionOptions ?? [],
             permissionGroups: props.permissionGroups ?? {},
             onSaved: refresh,
@@ -150,7 +158,7 @@ function openPermissionsDialog(userGroup: UserGroupRecord): void {
                 name: userGroup.name,
             }),
             modal: true,
-            style: { width: 'min(44rem, 94vw)' },
+            style: { width: 'min(72rem, 94vw)' },
         },
     })
 }
