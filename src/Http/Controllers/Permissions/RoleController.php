@@ -15,6 +15,8 @@ use CorePanel\Support\ActivityLog\ActivityLogService;
 use CorePanel\Support\Permissions\CorePanelAccess;
 use CorePanel\Support\Permissions\CorePanelPermissions;
 use CorePanel\Support\Permissions\PermissionService;
+use CorePanel\Support\Users\UserModelManager;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,6 +24,7 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Spatie\Permission\Guard;
 
 final class RoleController extends Controller
 {
@@ -34,20 +37,21 @@ final class RoleController extends Controller
         private readonly SyncRolePermissionsAction $syncPermissions,
         private readonly ResyncAccessMatrixAction $resyncAccessMatrix,
         private readonly ActivityLogService $activityLog,
+        private readonly UserModelManager $users,
     ) {}
 
     public function index(Request $request): Response
     {
         Gate::authorize('viewAny', $this->roleModelClass());
 
-        return Inertia::render('Roles/Index', $this->permissionManagementPayload());
+        return Inertia::render('Roles/Index', $this->permissionManagementPayload($request->user()));
     }
 
     public function matrix(Request $request): Response
     {
         Gate::authorize('viewAny', $this->roleModelClass());
 
-        return Inertia::render('Roles/Matrix', $this->permissionManagementPayload());
+        return Inertia::render('Roles/Matrix', $this->permissionManagementPayload($request->user()));
     }
 
     public function store(Request $request): RedirectResponse
@@ -62,13 +66,17 @@ final class RoleController extends Controller
             'redirect_to_matrix' => ['sometimes', 'boolean'],
         ]);
 
-        $roleData = $this->createRole->execute($validated);
-        $role = $this->findRole((string) $roleData->id);
+        $this->authorizeRoleName($request, $validated['name'], $validated['guard_name'] ?? null);
         $permissions = array_values($validated['permissions'] ?? []);
+        $roleModel = $this->roleModelClass();
+        $roleData = (new $roleModel)->getConnection()->transaction(function () use ($validated, $permissions): RoleData {
+            $roleData = $this->createRole->execute($validated);
+            if ($permissions !== []) {
+                $this->syncPermissions->execute($this->findRole((string) $roleData->id), $permissions);
+            }
 
-        if ($permissions !== []) {
-            $this->syncPermissions->execute($role, $permissions);
-        }
+            return $roleData;
+        });
 
         $this->activityLog
             ->withCauser($request->user())
@@ -91,10 +99,9 @@ final class RoleController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function permissionManagementPayload(): array
+    private function permissionManagementPayload(?Authenticatable $actor): array
     {
-        $actor = request()->user();
-        $roles = $this->permissions->visibleRoles($actor)
+        $roles = $this->permissions->rolesForManagement($actor)
             ->map(function (Model $role): array {
                 $payload = RoleData::fromModel($role)->toArray();
                 $payload['displayLabel'] = $this->access->roleLabel($payload['name']);
@@ -109,16 +116,20 @@ final class RoleController extends Controller
             ->values()
             ->all();
 
-        $users = $this->permissions->usersForAssignment()
-            ->map(static function (Model $user): array {
-                return [
+        $canViewUsers = $actor !== null
+            && $this->permissions->userHas($actor, 'users.view')
+            && Gate::forUser($actor)->allows('viewAny', $this->users->modelClass());
+        $users = $canViewUsers
+            ? $this->permissions->usersForAssignment()
+                ->filter(static fn (Model $user): bool => Gate::forUser($actor)->allows('view', $user))
+                ->map(static fn (Model $user): array => [
                     'id' => (string) $user->getKey(),
                     'name' => (string) $user->getAttribute('name'),
                     'email' => (string) $user->getAttribute('email'),
-                ];
-            })
-            ->values()
-            ->all();
+                ])
+                ->values()
+                ->all()
+            : [];
 
         return [
             'roles' => $roles,
@@ -152,9 +163,14 @@ final class RoleController extends Controller
             'permissions.*' => ['string'],
         ]);
 
-        $this->updateRole->execute($roleModel, $validated);
         $permissions = array_values($validated['permissions'] ?? []);
-        $this->syncPermissions->execute($roleModel, $permissions);
+        $roleModel->getConnection()->transaction(function () use ($request, $roleModel, $validated, $permissions): void {
+            $lockedRole = $roleModel->newQuery()->whereKey($roleModel->getKey())->lockForUpdate()->firstOrFail();
+            Gate::authorize('update', $lockedRole);
+            $this->authorizeRoleName($request, $validated['name'], $validated['guard_name'] ?? (string) $lockedRole->getAttribute('guard_name'));
+            $this->updateRole->execute($lockedRole, $validated);
+            $this->syncPermissions->execute($lockedRole, $permissions);
+        });
 
         $this->activityLog
             ->withCauser($request->user())
@@ -168,12 +184,26 @@ final class RoleController extends Controller
         return back()->with('status', __('page-roles.roles.updated'));
     }
 
+    private function authorizeRoleName(Request $request, string $name, ?string $guard): void
+    {
+        $defaultGuard = (string) config('auth.defaults.guard', 'web');
+        abort_if(
+            $this->permissions->isSuperAdminRole($name)
+            && (! $this->permissions->canManageRole($request->user(), $name) || ($guard ?? $defaultGuard) !== $defaultGuard),
+            403,
+        );
+    }
+
     public function destroy(string $role): RedirectResponse
     {
         $roleModel = $this->findRole($role);
         Gate::authorize('delete', $roleModel);
 
-        $this->deleteRole->execute($roleModel);
+        $roleModel->getConnection()->transaction(function () use ($roleModel): void {
+            $lockedRole = $roleModel->newQuery()->whereKey($roleModel->getKey())->lockForUpdate()->firstOrFail();
+            Gate::authorize('delete', $lockedRole);
+            $this->deleteRole->execute($lockedRole);
+        });
 
         $this->activityLog
             ->withCauser(auth()->user())
@@ -196,16 +226,18 @@ final class RoleController extends Controller
             'permissions.*' => ['string'],
         ]);
 
-        $this->syncPermissions->execute(
-            $roleModel,
-            array_values($validated['permissions'] ?? []),
-        );
+        $permissions = array_values($validated['permissions'] ?? []);
+        $roleModel->getConnection()->transaction(function () use ($roleModel, $permissions): void {
+            $lockedRole = $roleModel->newQuery()->whereKey($roleModel->getKey())->lockForUpdate()->firstOrFail();
+            Gate::authorize('update', $lockedRole);
+            $this->syncPermissions->execute($lockedRole, $permissions);
+        });
 
         $this->activityLog
             ->withCauser($request->user())
             ->log($request->user(), 'updated', [
                 'causer_display' => 'system',
-                'permissions' => array_values($validated['permissions'] ?? []),
+                'permissions' => $permissions,
                 'subject_type' => 'role_permissions',
                 'role_id' => $role,
             ]);
@@ -217,7 +249,7 @@ final class RoleController extends Controller
     {
         $user = $request->user();
 
-        if ($user === null || ! $this->permissions->userHas($user, 'roles.update') || ! method_exists($user, 'hasRole') || ! $user->hasRole('super-admin')) {
+        if ($user === null || ! $this->permissions->userHas($user, 'roles.update') || ! method_exists($user, 'hasRole') || ! $user->hasRole('super-admin', Guard::getDefaultName($user))) {
             abort(403);
         }
 

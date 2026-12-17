@@ -104,7 +104,7 @@ function submit(): void {
         />
         <PermissionMatrix
             v-model="form.permissions"
-            class="max-h-[55dvh]"
+            class="cp-role-matrix-table-wrap--sticky-header max-h-[55dvh]"
             :permissions="visiblePermissions"
             :permission-groups="permissionGroups"
             :disabled="!target?.save || form.processing"

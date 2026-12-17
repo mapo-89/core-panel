@@ -53,6 +53,9 @@ const page = usePage<{
             presenceStatus?: 'online' | 'away' | 'offline' | null
         }
     }
+    adminNavigation?: {
+        userMenuLinks?: { href: string; iconName?: string; labelKey: string }[]
+    }
     locale?: {
         current?: string
         fallback?: string
@@ -76,7 +79,7 @@ const supportedLocales = computed(() => page.props.locale?.supported ?? [])
 const currentLocaleLabel = computed(() =>
     displayLocaleLabel(currentLocale.value),
 )
-const { can, canAny } = useCan()
+const { canAny } = useCan()
 const localeMenuOpen = ref(false)
 const localeMenuRef = ref()
 const userMenuRef = ref()
@@ -140,7 +143,9 @@ const userMenuItems = computed<UserMenuItem[]>(() => {
         },
     ]
 
-    if (canAny(['roles.view', 'user-groups.view', 'users.view'])) {
+    if (
+        canAny(['roles.view', 'user-groups.view', 'users.view', 'users.update'])
+    ) {
         items.push({
             command: () => router.visit(users.index.url()),
             iconName: 'users',
@@ -148,7 +153,15 @@ const userMenuItems = computed<UserMenuItem[]>(() => {
         })
     }
 
-    if (can('settings.view')) {
+    for (const link of page.props.adminNavigation?.userMenuLinks ?? []) {
+        items.push({
+            command: () => router.visit(link.href),
+            iconName: link.iconName,
+            label: trans(link.labelKey),
+        })
+    }
+
+    if (canAny(['settings.view', 'settings.update'])) {
         items.push({
             command: () => router.visit(settings.index.url()),
             iconName: 'settings',

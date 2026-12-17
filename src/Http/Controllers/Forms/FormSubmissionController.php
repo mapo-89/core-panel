@@ -46,6 +46,7 @@ final class FormSubmissionController extends Controller
             ->paginate($this->forms->submissionsQuery($record)->reorder(), $request, allowAll: true);
 
         return Inertia::render('Forms/Submissions', [
+            'canExport' => Gate::allows('exportSubmissions', $record),
             'form' => FormData::fromModel($record)->toArray(),
             'submissions' => collect($submissions->items())
                 ->map(fn ($submission): array => [
@@ -72,6 +73,7 @@ final class FormSubmissionController extends Controller
     {
         $record = $this->forms->findFormOrFail($form);
         Gate::authorize('view', $record);
+        Gate::authorize('exportSubmissions', $record);
 
         return response()->streamDownload(function () use ($record): void {
             $export = $this->exportSubmissions->stream($record);

@@ -11,9 +11,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Spatie\Permission\Exceptions\PermissionDoesNotExist;
+use Spatie\Permission\Guard;
 use Spatie\Permission\PermissionRegistrar;
 
 final class PermissionService
@@ -148,6 +150,23 @@ final class PermissionService
         });
     }
 
+    public function canAccessDatabaseBackups(Authenticatable $user): bool
+    {
+        foreach ([
+            'database-backups.view',
+            'database-backups.create',
+            'database-backups.update',
+            'database-backups.restore',
+            'database-backups.delete',
+        ] as $permission) {
+            if ($this->userHas($user, $permission)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function canReferenceRoles(?Authenticatable $user): bool
     {
         if ($user === null) {
@@ -212,6 +231,13 @@ final class PermissionService
             ->all();
     }
 
+    /** @return Collection<int, Model> */
+    public function rolesForManagement(?Authenticatable $actor): Collection
+    {
+        return $this->visibleRoles($actor)
+            ->filter(static fn (Model $role): bool => Gate::forUser($actor)->allows('view', $role));
+    }
+
     /**
      * @return Collection<int, Model>
      */
@@ -221,7 +247,7 @@ final class PermissionService
             return collect();
         }
 
-        return $this->visibleRoles($actor);
+        return $this->rolesForManagement($actor);
     }
 
     /**
@@ -499,7 +525,7 @@ final class PermissionService
         }
 
         if (method_exists($user, 'hasRole')) {
-            return (bool) $user->hasRole('super-admin');
+            return (bool) $user->hasRole('super-admin', Guard::getDefaultName($user instanceof Model ? $user : $user::class));
         }
 
         return false;

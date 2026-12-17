@@ -92,7 +92,7 @@ final class DatabaseBackupController extends Controller
     public function emergencyKit(Request $request): StreamedResponse
     {
         abort_unless($this->backups->enabled(), 404);
-        abort_unless($request->user() !== null && $this->permissions->userHas($request->user(), 'database-backups.update'), 403);
+        abort_unless($request->user()?->can('database-backups.update') ?? false, 403);
 
         $settings = $this->settings->toArray();
         $payload = [

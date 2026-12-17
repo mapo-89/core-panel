@@ -20,6 +20,10 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\MediaLibrary\MediaLibraryServiceProvider;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
+beforeEach(function (): void {
+    config(['media-library.disk_name' => 'public', 'media-library.conversions_disk_name' => null]);
+});
+
 it('imports avatar data urls into a media collection', function (): void {
     $model = new class extends Model implements HasMedia
     {

@@ -5,6 +5,7 @@ import type { FileUploadUploaderEvent } from 'primevue/fileupload'
 import { trans } from 'laravel-vue-i18n'
 
 import AppIcon from '@core-panel/components/AppIcon.vue'
+import { useCan } from '@core-panel/composables/useCan'
 import TablePagination from '@core-panel/components/TableBuilder/TablePagination.vue'
 import type { DataTablePageSize } from '@core-panel/components/TableBuilder/types'
 import ConfirmActionDialog from '@core-panel/components/Dialogs/ConfirmActionDialog.vue'
@@ -13,6 +14,8 @@ import AppLayout from '@core-panel/layouts/AppLayout.vue'
 import type { FileRecord } from '@core-panel/types/core-panel'
 
 const props = defineProps<{
+    canBrowse: boolean
+    canUpload: boolean
     collections: string[]
     files: {
         data: FileRecord[]
@@ -36,6 +39,7 @@ const props = defineProps<{
     }
 }>()
 
+const { can } = useCan()
 const deleteDialogVisible = ref(false)
 const loading = ref(false)
 const pendingDeleteFile = ref<FileRecord | null>(null)
@@ -201,6 +205,7 @@ function switchView(view: 'grid' | 'list'): void {
 
         <template #page-actions>
             <FileUpload
+                v-if="canUpload"
                 mode="basic"
                 name="file"
                 custom-upload
@@ -223,7 +228,10 @@ function switchView(view: 'grid' | 'list'): void {
             @confirm="confirmDestroyFile"
         />
 
-        <div class="grid gap-6">
+        <p v-if="!canBrowse" class="text-sm text-[var(--cp-text-muted)]">
+            {{ uploadLimitsLabel }}
+        </p>
+        <div v-else class="grid gap-6">
             <section class="cp-card cp-section">
                 <div class="cp-section__header">
                     <div class="grid min-w-0 flex-1 gap-1">

@@ -84,6 +84,9 @@ export type RoleRecord = {
 }
 
 export type UserGroupRecord = {
+    canDelete?: boolean
+    canManagePermissions?: boolean
+    canUpdate?: boolean
     permissions?: string[]
     id: string
     name: string

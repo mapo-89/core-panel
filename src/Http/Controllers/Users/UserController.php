@@ -23,9 +23,12 @@ use CorePanel\Support\TableBuilder\PageSize;
 use CorePanel\Support\UserGroups\GroupPermissionService;
 use CorePanel\Support\UserGroups\UserGroupModelManager;
 use CorePanel\Support\Users\UserModelManager;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -48,58 +51,48 @@ final class UserController extends Controller
 
     public function index(Request $request): Response
     {
-        Gate::authorize('viewAny', $this->users->modelClass());
         $actor = $request->user();
+        abort_if($actor === null, 403);
 
-        $statusFilter = trim((string) $request->query('status', ''));
-        $roleFilter = trim((string) $request->query('role', ''));
-        $userGroupFilter = trim((string) $request->query('user_group_id', ''));
-        $roles = $this->permissions->visibleRoles($actor);
-        $assignableRoles = $this->permissions->assignableRoles($actor);
-        $withTrashed = $this->users->supportsSoftDeletes() && $request->boolean('with_trashed');
-        $canViewRoleTab = $actor !== null && $this->permissions->userHas($actor, 'roles.view');
-        $canViewUserGroupTab = $actor !== null && $this->permissions->userHas($actor, 'user-groups.view');
-        $requestedTab = (string) $request->query('tab', 'users');
+        $userModel = $this->users->modelClass();
+        $canReadDirectory = $this->permissions->userHas($actor, 'users.view') && Gate::allows('viewAny', $userModel);
+        $canViewUsers = $canReadDirectory
+            || ($this->permissions->userHas($actor, 'users.update') && Gate::allows('viewManagement', $userModel));
+        $canViewUserGroupTab = $this->permissions->userHas($actor, 'user-groups.view')
+            && Gate::allows('viewAny', $this->userGroups->modelClass());
+        $canViewRoleTab = $this->permissions->userHas($actor, 'roles.view')
+            && Gate::allows('viewAny', $this->permissions->roleModelClass());
         $availableTabs = array_values(array_filter([
-            'users',
+            $canViewUsers ? 'users' : null,
             $canViewUserGroupTab ? 'user_groups' : null,
             $canViewRoleTab ? 'roles' : null,
         ]));
+        abort_if($availableTabs === [], 403);
+
+        $requestedTab = (string) $request->query('tab', 'users');
         $activeTab = in_array($requestedTab, $availableTabs, true)
             ? $requestedTab
             : $availableTabs[0];
 
-        $query = $this->users->visibleQuery($withTrashed)->with($this->users->relations());
-
-        if ($statusFilter !== '' && $this->users->supportsStatus()) {
-            $query->where('status', $statusFilter);
-        }
-
-        if ($roleFilter !== '' && $this->users->supportsRoles()) {
-            $query->whereHas('roles', static function ($builder) use ($roleFilter): void {
-                $builder->where('name', $roleFilter);
-            });
-        }
-
-        if ($userGroupFilter !== '' && $this->users->supportsUserGroups()) {
-            $query->whereHas('userGroups', static function ($builder) use ($userGroupFilter): void {
-                $builder->whereKey($userGroupFilter);
-            });
-        }
-
-        $users = $this->queries
-            ->allowed(AllowedQuery::make()
-                ->filters(['first_name', 'last_name', 'email'])
-                ->includes($this->users->relations())
-                ->sorts(['first_name', 'last_name', 'email', 'created_at', 'locale', 'status'])
-                ->globalSearch(['first_name', 'last_name', 'email'])
-                ->defaultSort('first_name')
-                ->perPage(10))
-            ->paginate($query, $request, allowAll: true);
+        $statusFilter = trim((string) $request->query('status', ''));
+        $roleFilter = trim((string) $request->query('role', ''));
+        $userGroupFilter = trim((string) $request->query('user_group_id', ''));
+        $withTrashed = $this->users->supportsSoftDeletes() && $request->boolean('with_trashed');
+        $managementRoles = $canViewRoleTab ? $this->permissions->rolesForManagement($actor) : collect();
+        $roles = $canViewRoleTab ? $managementRoles : ($canViewUsers ? $this->permissions->visibleRoles($actor) : collect());
+        $assignableRoles = $canViewUsers ? $this->permissions->assignableRoles($actor) : collect();
+        $directoryUsers = $canReadDirectory ? $this->permissions->usersForAssignment() : collect();
+        [$assignableUsers, $restrictedUsers] = $directoryUsers->partition(
+            static fn (Model $user): bool => Gate::allows('view', $user),
+        );
+        $restrictedIds = $restrictedUsers->map(static fn (Model $user): string => (string) $user->getKey())->all();
+        $users = $canViewUsers
+            ? $this->paginateUsers($request, $withTrashed, $statusFilter, $roleFilter, $userGroupFilter, $canReadDirectory, $restrictedIds)
+            : new Paginator([], 0, 10, 1);
 
         return Inertia::render('Users/Index', [
-            'assignableUsers' => $this->permissions->usersForAssignment()
-                ->map(fn ($user): array => [
+            'assignableUsers' => $assignableUsers
+                ->map(fn (Model $user): array => [
                     'id' => (string) $user->getKey(),
                     'name' => $this->users->composeDisplayName(
                         is_string($user->getAttribute('first_name')) ? $user->getAttribute('first_name') : null,
@@ -129,6 +122,7 @@ final class UserController extends Controller
                 'withTrashed' => $request->boolean('with_trashed'),
             ],
             'activeTab' => $activeTab,
+            'availableTabs' => $availableTabs,
             'locales' => SupportedLocales::codes(),
             'permissionDefaults' => $canViewRoleTab ? CorePanelPermissions::defaults() : [],
             'permissionGroups' => ($canViewRoleTab || $canViewUserGroupTab) ? $this->access->groupLabels() : [],
@@ -142,7 +136,7 @@ final class UserController extends Controller
                     (string) $role->getAttribute('name') => $this->access->roleLabel((string) $role->getAttribute('name')),
                 ])
                 ->all(),
-            'roles' => $roles
+            'roles' => $managementRoles
                 ->map(static fn ($role): array => RoleData::fromModel($role)->toArray())
                 ->values()
                 ->all(),
@@ -150,11 +144,12 @@ final class UserController extends Controller
                 ->map(static fn ($role): array => RoleData::fromModel($role)->toArray())
                 ->values()
                 ->all(),
-            'userGroupOptions' => app(GroupPermissionService::class)->groupOptions($request->user()),
-            'userGroups' => $canViewUserGroupTab ? $this->userGroupRows() : [],
-            'groupPermissionOptions' => $canViewUserGroupTab && app(GroupPermissionService::class)->canManage($actor)
-                && $this->permissions->userHas($actor, 'user-groups.update')
-                ? app(GroupPermissionService::class)->catalog()->map(fn (Model $permission): array => PermissionData::fromModel($permission, $this->access)->toArray())->all() : [],
+            'userGroupOptions' => $canViewUsers ? app(GroupPermissionService::class)->groupOptions($actor) : [],
+            'userGroups' => $canViewUserGroupTab ? $this->userGroupRows($actor) : [],
+            'groupPermissionOptions' => $canViewUserGroupTab
+                ? app(GroupPermissionService::class)->manageableCatalog($actor)
+                    ->map(fn (Model $permission): array => PermissionData::fromModel($permission, $this->access)->toArray())->all()
+                : [],
             'users' => UserResource::collection($users->items())->resolve(),
             'usersTable' => [
                 'pagination' => [
@@ -174,6 +169,57 @@ final class UserController extends Controller
                 ],
             ],
         ]);
+    }
+
+    /**
+     * @param  array<int, string>  $restrictedIds
+     * @return LengthAwarePaginator<int, Model&Authenticatable>
+     */
+    private function paginateUsers(Request $request, bool $withTrashed, string $statusFilter, string $roleFilter, string $userGroupFilter, bool $canReadDirectory, array $restrictedIds): LengthAwarePaginator
+    {
+        $query = $this->users->visibleQuery($withTrashed)->with($this->users->relations());
+
+        if ($statusFilter !== '' && $this->users->supportsStatus()) {
+            $query->where('status', $statusFilter);
+        }
+
+        if ($roleFilter !== '' && $this->users->supportsRoles()) {
+            $query->whereHas('roles', static function ($builder) use ($roleFilter): void {
+                $builder->where('name', $roleFilter);
+            });
+        }
+
+        if ($userGroupFilter !== '' && $this->users->supportsUserGroups()) {
+            $query->whereHas('userGroups', static function ($builder) use ($userGroupFilter): void {
+                $builder->whereKey($userGroupFilter);
+            });
+        }
+
+        if (! $canReadDirectory) {
+            $editableIds = (clone $query)->lazyById(100)
+                ->filter(static fn (Model $user): bool => Gate::allows('update', $user))
+                ->map(static fn (Model $user): string => (string) $user->getKey())
+                ->all();
+            $query->whereKey($editableIds);
+        } else {
+            if ($withTrashed) {
+                $restrictedIds = (clone $query)->lazyById(100)
+                    ->reject(static fn (Model $user): bool => Gate::allows('view', $user))
+                    ->map(static fn (Model $user): string => (string) $user->getKey())
+                    ->all();
+            }
+            $query->whereKeyNot($restrictedIds);
+        }
+
+        return $this->queries
+            ->allowed(AllowedQuery::make()
+                ->filters(['first_name', 'last_name', 'email'])
+                ->includes($this->users->relations())
+                ->sorts(['first_name', 'last_name', 'email', 'created_at', 'locale', 'status'])
+                ->globalSearch(['first_name', 'last_name', 'email'])
+                ->defaultSort('first_name')
+                ->perPage(10))
+            ->paginate($query, $request, allowAll: true);
     }
 
     /**
@@ -267,25 +313,33 @@ final class UserController extends Controller
     }
 
     /**
-     * @return list<array{id:string,name:string,color:string,usersCount:int,createdAt:?string,permissions:list<string>}>
+     * @return list<array{id:string,name:string,color:string,usersCount:int,createdAt:?string,permissions:list<string>,canUpdate:bool,canDelete:bool,canManagePermissions:bool}>
      */
-    private function userGroupRows(): array
+    private function userGroupRows(Authenticatable $actor): array
     {
         $modelClass = $this->userGroups->modelClass();
 
-        $groups = $modelClass::query()
-            ->select(['id', 'name', 'color', 'created_at'])->withCount('users')->orderBy('name')->get();
-        $grants = app(GroupPermissionService::class)->namesByGroup($groups->modelKeys());
+        $gate = Gate::forUser($actor);
+        $groups = $modelClass::query()->withCount('users')->orderBy('name')->get()
+            ->filter(static fn (Model $group): bool => $gate->allows('view', $group));
+        $permissions = app(GroupPermissionService::class);
+        $grants = $permissions->namesByGroup($groups->modelKeys());
+        $canManage = $permissions->canManage($actor);
+        $protectedIds = array_fill_keys($permissions->protectedGroupIds($actor), true);
 
-        return $groups->map(static function ($userGroup) use ($grants): array {
+        return $groups->map(static function ($userGroup) use ($actor, $gate, $permissions, $canManage, $grants, $protectedIds): array {
             $createdAt = $userGroup->getAttribute('created_at');
+            $id = (string) $userGroup->getKey();
 
             return [
-                'id' => (string) $userGroup->getKey(),
+                'id' => $id,
                 'name' => (string) $userGroup->getAttribute('name'),
                 'color' => (string) ($userGroup->getAttribute('color') ?: '#6366F1'),
                 'usersCount' => (int) ($userGroup->getAttribute('users_count') ?? 0),
-                'permissions' => $grants[(string) $userGroup->getKey()] ?? [],
+                'permissions' => $grants[$id] ?? [],
+                'canUpdate' => $gate->allows('update', $userGroup),
+                'canDelete' => ! isset($protectedIds[$id]) && $gate->allows('delete', $userGroup),
+                'canManagePermissions' => $canManage && $permissions->inspectManagement($actor, $userGroup)->allowed(),
                 'createdAt' => $createdAt instanceof \DateTimeInterface ? $createdAt->format(DATE_ATOM) : null,
             ];
         })

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use CorePanel\CorePanelServiceProvider;
+use CorePanel\Support\Permissions\RoutePermissionResolver;
 use Illuminate\Foundation\Auth\User as AuthenticatableUser;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +20,31 @@ beforeEach(function (): void {
     }
 
     $this->migrateScaffoldDatabase();
+});
+
+it('upgrades published route defaults while preserving custom overrides', function (): void {
+    $packageRoutes = config('core-panel-access.route_permissions');
+    unset($packageRoutes['core-panel.files.index'], $packageRoutes['core-panel.settings.index'], $packageRoutes['core-panel.users.index']);
+    config(['core-panel-access.route_permissions' => array_replace($packageRoutes, [
+        'core-panel.user-groups.preview' => 'user-groups.create',
+        'core-panel.user-groups.import' => 'user-groups.create',
+        'core-panel.user-groups.permissions.update' => 'user-groups.update',
+        'core-panel.forms.submissions.export' => 'users.view',
+        'core-panel.forms.submissions.attachment' => 'host.custom',
+    ])]);
+    (new CorePanelServiceProvider($this->app))->registeringPackage();
+    $resolver = app(RoutePermissionResolver::class);
+    $permission = fn (string $name): ?string => $resolver->resolve((new Illuminate\Routing\Route('GET', '/', fn () => null))->name($name));
+
+    expect($permission('core-panel.user-groups.preview'))->toBe('user-groups.import')
+        ->and($permission('core-panel.user-groups.permissions.update'))->toBeNull()
+        ->and($permission('core-panel.forms.submissions.export'))->toBe('forms.export-submissions')
+        ->and($permission('core-panel.forms.submissions.attachment'))->toBe('host.custom')
+        ->and($permission('tenant.core-panel.user-groups.preview'))->toBeNull();
+
+    config(['core-panel-access.route_permissions' => ['core-panel.user-groups.permissions.update' => 'user-groups.update']]);
+    (new CorePanelServiceProvider($this->app))->registeringPackage();
+    expect($permission('core-panel.user-groups.permissions.update'))->toBe('user-groups.update');
 });
 
 function fakePermissionUser(array $abilities = []): AuthenticatableUser

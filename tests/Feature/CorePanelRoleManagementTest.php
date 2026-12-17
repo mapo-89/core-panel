@@ -135,6 +135,32 @@ it('syncs selected permissions when storing a role', function (): void {
         ->toBe(['users.view', 'users.update']);
 });
 
+it('rolls back role metadata when a selected permission no longer exists', function (): void {
+    $user = FakeUser::query()->create([
+        'email' => 'role-edit@example.test',
+        'first_name' => 'Role',
+        'last_name' => 'Editor',
+        'password' => Hash::make('secret-password'),
+    ]);
+    $role = Role::findOrCreate('auditor-before', 'web');
+    $permission = Permission::findOrCreate('users.view', 'web');
+    $role->givePermissionTo($permission);
+
+    $this->actingAs($user)->putJson(route('core-panel.roles.update', $role), [
+        'name' => 'auditor-after',
+        'permissions' => ['users.view', 'removed.fixture'],
+    ])->assertUnprocessable()->assertJsonValidationErrors('permissions');
+
+    expect($role->refresh()->name)->toBe('auditor-before')
+        ->and($role->permissions->pluck('name')->all())->toBe(['users.view']);
+    $this->putJson(route('core-panel.roles.update', $role), [
+        'name' => 'super-admin',
+        'guard_name' => 'api',
+        'permissions' => [],
+    ])->assertForbidden();
+    expect($role->refresh()->name)->toBe('auditor-before');
+});
+
 it('redirects newly created roles into the matrix when requested by the create dialog flow', function (): void {
     $user = FakeUser::query()->create([
         'email' => 'roles-store-matrix@example.test',

@@ -72,27 +72,34 @@ final class AdministrationController extends Controller
     {
         $user = $request->user();
 
-        if ($user === null || ! $this->backups->enabled() || ! $this->permissions->userHas($user, 'database-backups.view')) {
+        if ($user === null || ! $this->backups->enabled() || ! $this->permissions->canAccessDatabaseBackups($user)) {
             return null;
         }
 
+        $canDownload = $this->permissions->userHas($user, 'database-backups.view');
+        $canRestore = $this->permissions->userHas($user, 'database-backups.restore')
+            && $this->backupRestoreService->supportsRestore();
         $canUpdateBackupSettings = $this->canManageDatabaseBackupSettings($user);
 
         return [
             ...$this->backupTable->build($request, $this->backups->list()),
-            'cloudBackup' => $this->cloudBackups->status(),
+            ...($canDownload || $canUpdateBackupSettings ? ['cloudBackup' => $this->cloudBackups->status()] : []),
             'routes' => [
                 'destroy' => route('core-panel.database-backups.destroy', ['backup' => '__BACKUP__']),
-                'download' => route('core-panel.database-backups.download', ['backup' => '__BACKUP__']),
-                'downloadSql' => route('core-panel.database-backups.download-sql', ['backup' => '__BACKUP__']),
+                'download' => $canDownload
+                    ? route('core-panel.database-backups.download', ['backup' => '__BACKUP__'])
+                    : null,
+                'downloadSql' => $canDownload
+                    ? route('core-panel.database-backups.download-sql', ['backup' => '__BACKUP__'])
+                    : null,
                 'emergencyKit' => $canUpdateBackupSettings
                     ? route('core-panel.database-backups.emergency-kit')
                     : null,
                 'import' => route('core-panel.database-backups.import'),
-                'restore' => $this->backupRestoreService->supportsRestore()
+                'restore' => $canRestore
                     ? route('core-panel.database-backups.restore', ['backup' => '__BACKUP__'])
                     : null,
-                'restoreStatus' => $this->backupRestoreService->supportsRestore()
+                'restoreStatus' => $canRestore
                     ? route('core-panel.database-backups.restore.status', ['restoreId' => '__RESTORE__'])
                     : null,
                 'settings' => $canUpdateBackupSettings
@@ -101,7 +108,7 @@ final class AdministrationController extends Controller
                 'store' => route('core-panel.database-backups.store'),
             ],
             'settings' => $this->databaseBackupSettingsPayload($canUpdateBackupSettings),
-            'tableOptions' => $this->backupRestoreService->tableOptions(),
+            'tableOptions' => $canRestore ? $this->backupRestoreService->tableOptions() : [],
         ];
     }
 
@@ -121,7 +128,8 @@ final class AdministrationController extends Controller
 
     private function canManageDatabaseBackupSettings(Authenticatable $user): bool
     {
-        return $this->permissions->userHasAssignedPermission($user, 'database-backups.update');
+        return $user->can('database-backups.update')
+            && $this->permissions->userHasAssignedPermission($user, 'database-backups.update');
     }
 
     /**

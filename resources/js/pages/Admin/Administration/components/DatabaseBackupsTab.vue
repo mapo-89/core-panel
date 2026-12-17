@@ -70,8 +70,8 @@ const props = defineProps<{
     cloudBackup?: DatabaseBackupCloudStatus
     routes: {
         destroy: string
-        download: string
-        downloadSql?: string
+        download: string | null
+        downloadSql?: string | null
         emergencyKit?: string
         import?: string
         restore?: string
@@ -702,6 +702,7 @@ function confirmDeleteBackup(): void {
                 <template #row-actions="{ row }">
                     <div class="flex items-center justify-end gap-1.5">
                         <Button
+                            v-if="routes.download"
                             v-tooltip.top="$t('database_backups.download')"
                             as="a"
                             :aria-label="$t('database_backups.download')"

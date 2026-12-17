@@ -7,6 +7,9 @@ namespace CorePanel\Domain\Permission\Actions;
 use CorePanel\Domain\Permission\DTOs\RoleData;
 use CorePanel\Support\Permissions\PermissionService;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Exceptions\GuardDoesNotMatch;
+use Spatie\Permission\Exceptions\PermissionDoesNotExist;
 
 final readonly class SyncRolePermissionsAction
 {
@@ -17,8 +20,12 @@ final readonly class SyncRolePermissionsAction
      */
     public function execute(Model $role, array $permissionNames): RoleData
     {
-        return RoleData::fromModel(
-            $this->permissions->syncRolePermissions($role, $permissionNames)
-        );
+        try {
+            return $role->getConnection()->transaction(fn (): RoleData => RoleData::fromModel(
+                $this->permissions->syncRolePermissions($role, $permissionNames)
+            ));
+        } catch (PermissionDoesNotExist|GuardDoesNotMatch) {
+            throw ValidationException::withMessages(['permissions' => __('validation.exists', ['attribute' => __('common.ui.permissions')])]);
+        }
     }
 }

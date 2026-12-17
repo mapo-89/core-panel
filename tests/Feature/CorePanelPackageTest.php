@@ -2295,7 +2295,7 @@ it('keeps the core user management index page free of tenant datasets', function
         ->and($controller)->not->toContain("'tenants' => \$this->users->assignableTenantsFor(\$request->user())")
         ->and($controller)->not->toContain("'tenantRecords' => \$this->tenantRows()")
         ->and($controller)->not->toContain("'tenancyEnabled' =>")
-        ->and($controller)->toContain("'assignableUsers' => \$this->permissions->usersForAssignment()")
+        ->and($controller)->toContain("'assignableUsers' => \$assignableUsers")
         ->and($controller)->toContain("'usersTable' => [");
 });
 

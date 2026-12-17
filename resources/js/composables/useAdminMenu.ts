@@ -2,6 +2,8 @@ import administration from '@/routes/core-panel/administration'
 import developer from '@/routes/core-panel/developer'
 import files from '@/routes/core-panel/files'
 import logs from '@/routes/core-panel/logs'
+import { usePage } from '@inertiajs/vue3'
+import { computed } from 'vue'
 
 import {
     useMenuBuilder,
@@ -9,7 +11,10 @@ import {
 } from '@core-panel/composables/useMenuBuilder'
 
 export function useAdminMenu() {
-    const items: MenuBuilderItem[] = [
+    const page = usePage<{
+        adminNavigation?: { administrationPermissions?: string[] | null }
+    }>()
+    const items = computed<MenuBuilderItem[]>(() => [
         {
             href: '/dashboard',
             icon: 'dashboard',
@@ -28,11 +33,16 @@ export function useAdminMenu() {
             key: 'files',
             label: 'navigation.files',
             match: ['/core-panel/files'],
-            permission: 'files.view',
+            anyPermissions: ['files.view', 'files.create'],
         },
         {
-            anyPermissions: [
+            anyPermissions: page.props.adminNavigation
+                ?.administrationPermissions ?? [
                 'database-backups.view',
+                'database-backups.create',
+                'database-backups.update',
+                'database-backups.restore',
+                'database-backups.delete',
                 'horizon.view',
                 'system-updates.view',
             ],
@@ -63,7 +73,7 @@ export function useAdminMenu() {
             label: 'navigation.routes',
             match: [developer.index.url()],
         },
-    ]
+    ])
 
     return useMenuBuilder(items)
 }

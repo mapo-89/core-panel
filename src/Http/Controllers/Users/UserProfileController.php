@@ -70,6 +70,7 @@ final class UserProfileController extends Controller
         $roles = $this->permissions->assignableRoles($request->user());
 
         return Inertia::render('Users/Edit', [
+            'canViewUser' => Gate::allows('view', $target),
             'canAssignRoles' => $roles->isNotEmpty(),
             'capabilities' => $this->users->capabilities(),
             'locales' => SupportedLocales::options(),
@@ -101,9 +102,11 @@ final class UserProfileController extends Controller
             ->withCauser($request->user())
             ->log($updatedUser, 'updated', $this->userUpdateActivityProperties($updatedUser, $originalAttributes, $trackedAttributes));
 
-        return redirect()
-            ->route('core-panel.users.show', $updatedUser->getKey())
-            ->with('status', __('page-users.users.updated'));
+        $redirect = Gate::allows('view', $updatedUser)
+            ? to_route('core-panel.users.show', $updatedUser->getKey())
+            : back();
+
+        return $redirect->with('status', __('page-users.users.updated'));
     }
 
     /**

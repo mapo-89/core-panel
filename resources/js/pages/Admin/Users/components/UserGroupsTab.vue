@@ -99,6 +99,9 @@ const tableSchema = computed<DataTableSchema>(() => ({
         total: props.userGroups.length,
     },
     rows: props.userGroups.map((userGroup) => ({
+        canDelete: userGroup.canDelete ?? false,
+        canManagePermissions: userGroup.canManagePermissions ?? false,
+        canUpdate: userGroup.canUpdate ?? false,
         color: userGroup.color,
         createdAt: userGroup.createdAt,
         id: userGroup.id,
@@ -235,7 +238,10 @@ function formatCreatedAt(value: string | null | undefined): string {
             <template #row-actions="{ row }">
                 <div class="flex items-center justify-end gap-1.5">
                     <Button
-                        v-if="permissionOptions?.length"
+                        v-if="
+                            permissionOptions?.length &&
+                            row.canManagePermissions
+                        "
                         :aria-label="$t('common.ui.permissions')"
                         class="cp-datatable__action-button"
                         outlined
@@ -246,6 +252,7 @@ function formatCreatedAt(value: string | null | undefined): string {
                         <AppIcon name="shield" />
                     </Button>
                     <Button
+                        v-if="row.canUpdate"
                         :aria-label="$t('common.ui.edit')"
                         class="cp-datatable__action-button"
                         outlined
@@ -256,6 +263,7 @@ function formatCreatedAt(value: string | null | undefined): string {
                         <AppIcon name="pencil" />
                     </Button>
                     <Button
+                        v-if="row.canDelete"
                         :aria-label="$t('common.ui.delete')"
                         class="cp-datatable__action-button cp-datatable__action-button--danger"
                         severity="danger"

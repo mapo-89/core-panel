@@ -6,6 +6,7 @@ import { computed, ref } from 'vue'
 import AppIcon from '@core-panel/components/AppIcon.vue'
 import ConfirmActionDialog from '@core-panel/components/Dialogs/ConfirmActionDialog.vue'
 import { useDateTime } from '@core-panel/composables/useDateTime'
+import { useCan } from '@core-panel/composables/useCan'
 import UserAvatar from '@core-panel/components/ui/UserAvatar.vue'
 import ColumnVisibilityDropdown from '@core-panel/components/TableBuilder/ColumnVisibilityDropdown.vue'
 import TableBuilderDataTable from '@core-panel/components/TableBuilder/DataTable.vue'
@@ -38,6 +39,10 @@ const props = defineProps<{
         state: DataTableSchema['state']
     }
 }>()
+
+const { can } = useCan()
+const canViewUser = computed(() => can('users.view'))
+const canReinvite = computed(() => can('users.reinvite'))
 
 const filterMenu = ref<{ toggle: (event: Event) => void } | null>(null)
 const rowActionsMenu = ref<{ toggle: (event: Event) => void } | null>(null)
@@ -313,12 +318,16 @@ function userActions(user: UserRecord): Array<{
     run: () => void
 }> {
     return [
-        {
-            key: 'view',
-            label: trans('common.ui.view'),
-            run: () => router.visit(userRoutes.show.url(user.id)),
-        },
-        ...(user.canUpdate &&
+        ...(canViewUser.value
+            ? [
+                  {
+                      key: 'view',
+                      label: trans('common.ui.view'),
+                      run: () => router.visit(userRoutes.show.url(user.id)),
+                  },
+              ]
+            : []),
+        ...(canReinvite.value && user.canUpdate &&
         (user.requiresPasswordSetup || user.invitationStatus === 'accepted')
             ? [
                   {
@@ -583,14 +592,17 @@ function openRowActionsMenu(event: Event, user: UserRecord): void {
                         />
                     </div>
                     <div class="grid min-w-0 gap-0.5">
-                        <Link
+                        <component
+                            :is="canViewUser ? Link : 'span'"
                             :href="
-                                userRoutes.show.url((row.user as UserRecord).id)
+                                canViewUser
+                                    ? userRoutes.show.url((row.user as UserRecord).id)
+                                    : undefined
                             "
                             class="truncate text-sm font-semibold text-[var(--cp-text-primary)]"
                         >
                             {{ (row.user as UserRecord).name }}
-                        </Link>
+                        </component>
                         <span
                             class="truncate text-xs text-[var(--cp-text-muted)]"
                         >
@@ -705,6 +717,7 @@ function openRowActionsMenu(event: Event, user: UserRecord): void {
                         v-if="userActions(row.user as UserRecord).length <= 4"
                     >
                         <Link
+                            v-if="canViewUser"
                             class="cp-users-tab__action-link"
                             :href="
                                 userRoutes.show.url((row.user as UserRecord).id)
@@ -722,6 +735,7 @@ function openRowActionsMenu(event: Event, user: UserRecord): void {
                         </Link>
                         <Button
                             v-if="
+                                canReinvite &&
                                 (row.user as UserRecord).canUpdate &&
                                 ((row.user as UserRecord)
                                     .requiresPasswordSetup ||

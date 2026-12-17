@@ -11,6 +11,7 @@ use Illuminate\Console\Command;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
+use Spatie\Permission\Guard;
 
 final class AssignSuperAdminCommand extends Command
 {
@@ -52,7 +53,7 @@ final class AssignSuperAdminCommand extends Command
 
         $this->ensureSuperAdminAccess($permissions, $resyncAccessMatrix);
 
-        if (method_exists($user, 'hasRole') && $user->hasRole('super-admin')) {
+        if (method_exists($user, 'hasRole') && $user->hasRole('super-admin', Guard::getDefaultName($user))) {
             $this->components->info(sprintf('User [%s] is already a super-admin.', (string) $user->getAttribute('email')));
 
             return self::SUCCESS;

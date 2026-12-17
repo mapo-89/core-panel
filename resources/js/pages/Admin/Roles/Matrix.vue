@@ -5,6 +5,7 @@ import { usePage } from '@inertiajs/vue3'
 
 import AppIcon from '@core-panel/components/AppIcon.vue'
 import PermissionMatrix from '@core-panel/components/PermissionMatrix.vue'
+import { useCan } from '@core-panel/composables/useCan'
 import AppLayout from '@core-panel/layouts/AppLayout.vue'
 import roleRoutes from '@/routes/core-panel/roles'
 import users from '@/routes/core-panel/users'
@@ -17,6 +18,8 @@ const props = defineProps<{
 }>()
 
 const page = usePage()
+const { can } = useCan()
+const canUpdateRole = computed(() => can('roles.update'))
 
 function requestedRoleId(): string {
     const query = page.url.split('?', 2)[1] ?? ''
@@ -84,7 +87,7 @@ function canSave(): boolean {
 }
 
 function saveRoleMatrix(): void {
-    if (selectedRole.value === null) {
+    if (!canUpdateRole.value || selectedRole.value === null) {
         return
     }
 
@@ -131,11 +134,11 @@ function saveRoleMatrix(): void {
                     v-model="form.permissions"
                     :permissions="permissions"
                     :permission-groups="permissionGroups"
-                    :disabled="form.processing"
+                    :disabled="!canUpdateRole || form.processing"
                 />
             </section>
 
-            <div class="cp-role-matrix-page__actions">
+            <div v-if="canUpdateRole" class="cp-role-matrix-page__actions">
                 <Button
                     :disabled="!canSave() || form.processing"
                     :loading="form.processing"

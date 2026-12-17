@@ -4,16 +4,20 @@ declare(strict_types=1);
 
 namespace CorePanel\Support\Users;
 
+use CorePanel\Support\Permissions\CorePanelPermissions;
 use CorePanel\Support\UserGroups\GroupPermissionService;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Spatie\Permission\Guard;
 
 final class UserModelManager
 {
@@ -46,8 +50,8 @@ final class UserModelManager
         $modelClass = $this->modelClass();
         $query = $modelClass::query();
 
-        if ($withTrashed && $this->supportsSoftDeletes() && method_exists($query, 'withTrashed')) {
-            $query->withTrashed();
+        if ($withTrashed && $this->supportsSoftDeletes()) {
+            $query->withoutGlobalScope(SoftDeletingScope::class);
         }
 
         return $query;
@@ -183,7 +187,7 @@ final class UserModelManager
         }
 
         if (method_exists($user, 'hasRole')) {
-            return (bool) $user->hasRole('super-admin');
+            return (bool) $user->hasRole('super-admin', Guard::getDefaultName($user instanceof Model ? $user : $user::class));
         }
 
         return false;
@@ -196,7 +200,7 @@ final class UserModelManager
         }
 
         if (method_exists($user, 'hasRole')) {
-            return (bool) $user->hasRole('super-admin');
+            return (bool) $user->hasRole('super-admin', Guard::getDefaultName($user));
         }
 
         return in_array('super-admin', $this->roleNames($user), true);
@@ -360,19 +364,19 @@ final class UserModelManager
             return [];
         }
 
-        if (method_exists($user, 'getAllPermissions')) {
-            /** @var list<string> $permissions */
-            $permissions = $user->getAllPermissions()
-                ->pluck('name')
-                ->map(static fn (mixed $value): string => (string) $value)
-                ->unique()
-                ->values()
-                ->all();
+        $groupPermissions = app(GroupPermissionService::class)->namesForUser($user);
 
-            return array_values(array_unique([...$permissions, ...app(GroupPermissionService::class)->namesForUser($user)]));
-        }
+        /** @var list<string> $permissions */
+        $permissions = method_exists($user, 'getAllPermissions') ? $user->getAllPermissions()
+            ->pluck('name')
+            ->map(static fn (mixed $value): string => (string) $value)
+            ->values()
+            ->all() : [];
 
-        return app(GroupPermissionService::class)->namesForUser($user);
+        $candidates = CorePanelPermissions::withImpliedPermissions(array_values(array_unique([...$permissions, ...$groupPermissions])));
+        $gate = Gate::forUser($user);
+
+        return array_values(array_filter($candidates, static fn (string $ability): bool => $gate->allows($ability)));
     }
 
     public function hasColumn(string $column): bool

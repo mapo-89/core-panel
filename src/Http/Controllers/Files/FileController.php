@@ -11,6 +11,7 @@ use CorePanel\Support\Media\MediaService;
 use CorePanel\Support\Settings\SettingsRepository;
 use CorePanel\Support\TableBuilder\PageSize;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -26,8 +27,10 @@ final class FileController extends Controller
 
     public function index(Request $request): Response
     {
-        Gate::authorize('viewAny', ManagedFile::class);
-        $files = $this->listFiles->execute($request);
+        $canBrowse = Gate::allows('viewAny', ManagedFile::class);
+        $canUpload = Gate::allows('upload', ManagedFile::class);
+        abort_unless($canBrowse || $canUpload, 403);
+        $files = $canBrowse ? $this->listFiles->execute($request) : new LengthAwarePaginator([], 0, 10, 1);
         $filePayload = $files->toArray();
         $filePayload += PageSize::state($request->query('per_page'), $files->total());
         $filePayload['data'] = $files->getCollection()
@@ -35,6 +38,8 @@ final class FileController extends Controller
             ->all();
 
         return Inertia::render('Files/Index', [
+            'canBrowse' => $canBrowse,
+            'canUpload' => $canUpload,
             'collections' => $this->collections(),
             'filters' => [
                 'collection' => (string) $request->query('filter.collection', ''),
@@ -47,7 +52,7 @@ final class FileController extends Controller
                 'maxUploadSize' => (int) $this->settings->get('files', 'max_upload_size', config('core-panel.files.max_upload_size', 10240)),
             ],
             'summary' => [
-                'totalSize' => $this->listFiles->totalSize($request),
+                'totalSize' => $canBrowse ? $this->listFiles->totalSize($request) : 0,
             ],
         ]);
     }

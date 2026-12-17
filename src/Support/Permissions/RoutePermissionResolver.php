@@ -32,6 +32,13 @@ final readonly class RoutePermissionResolver
         /** @var array<string, string|null> $overrides */
         $overrides = (array) config('core-panel-access.route_permissions', []);
 
+        if (! array_key_exists($routeName, $overrides)) {
+            $routeName = $this->resolveRouteNameAlias($routeName);
+            if (in_array($routeName, $ignoredRouteNames, true)) {
+                return null;
+            }
+        }
+
         if (array_key_exists($routeName, $overrides)) {
             $permission = $overrides[$routeName];
 
@@ -62,6 +69,20 @@ final readonly class RoutePermissionResolver
         }
 
         return "{$resource}.{$ability}";
+    }
+
+    private function resolveRouteNameAlias(string $routeName): string
+    {
+        /** @var array<string, string> $aliases */
+        $aliases = (array) config('core-panel-access.route_name_prefix_aliases', []);
+
+        foreach ($aliases as $prefix => $replacement) {
+            if ($prefix !== '' && str_starts_with($routeName, $prefix)) {
+                return $replacement.substr($routeName, strlen($prefix));
+            }
+        }
+
+        return $routeName;
     }
 
     private function resolveResource(?string $segment): ?string

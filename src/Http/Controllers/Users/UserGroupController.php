@@ -11,6 +11,7 @@ use CorePanel\Http\Requests\UserGroup\UpdateUserGroupRequest;
 use CorePanel\Support\ActivityLog\ActivityLogService;
 use CorePanel\Support\UserGroups\GroupPermissionService;
 use CorePanel\Support\UserGroups\UserGroupModelManager;
+use CorePanel\Support\UserGroups\UserGroupWorkspaceRoute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -26,15 +27,11 @@ final class UserGroupController extends Controller
         private readonly ActivityLogService $activityLog,
     ) {}
 
-    public function index(Request $request): RedirectResponse
+    public function index(Request $request, UserGroupWorkspaceRoute $workspaceRoute): RedirectResponse
     {
         Gate::authorize('viewAny', $this->userGroups->modelClass());
 
-        if ($request->route()?->getName() === 'core-panel.user-groups.index') {
-            return redirect()->route('core-panel.users.index', ['tab' => 'user_groups']);
-        }
-
-        abort(404);
+        return to_route($workspaceRoute->name($request), ['tab' => 'user_groups']);
     }
 
     public function store(StoreUserGroupRequest $request): RedirectResponse
@@ -74,11 +71,13 @@ final class UserGroupController extends Controller
     public function updatePermissions(Request $request, string $userGroup, GroupPermissionService $permissions): RedirectResponse
     {
         $target = $this->findUserGroup($userGroup);
-        Gate::authorize('update', $target);
-        abort_unless($permissions->canManage($request->user()), 403);
-        $validated = $request->validate(['permissions' => ['present', 'array'], 'permissions.*' => ['string', 'distinct', 'max:255']]);
-        $permissions->sync($target, $validated['permissions']);
-        $this->activityLog->withCauser($request->user())->log($target, 'updated', ['permissions' => $validated['permissions']]);
+        $actor = $request->user();
+        abort_if($actor === null, 403);
+        $permissions->inspectManagement($actor, $target)->authorize();
+
+        $validated = $request->validate(['permissions' => ['present', 'list'], 'permissions.*' => ['string', 'distinct', 'max:255']]);
+        $names = $permissions->sync($target, $validated['permissions'], $actor);
+        $this->activityLog->withCauser($actor)->log($target, 'updated', ['permissions' => $names]);
 
         return back()->with('status', __('page-user-groups.groups.permissions_updated'));
     }
@@ -108,7 +107,7 @@ final class UserGroupController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $this->importUserGroups->preview($request->file('file')),
+            'data' => $this->importUserGroups->preview($request->file('file'), $request->user()),
         ]);
     }
 

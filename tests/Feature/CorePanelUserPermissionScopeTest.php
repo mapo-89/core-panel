@@ -56,7 +56,94 @@ it('forbids non super-admins from updating the super-admin role', function (): v
         ->assertForbidden();
 });
 
+it('opens and edits roles with a role update grant and no user read grant', function (): void {
+    app(PermissionRegistrar::class)->registerPermissions(Gate::getFacadeRoot());
+    Permission::findOrCreate('roles.view', 'web');
+    Permission::findOrCreate('users.view', 'web');
+    $update = Permission::findOrCreate('roles.update', 'web');
+    $role = Role::findOrCreate('helpdesk', 'web');
+
+    $actor = FakeUser::query()->create([
+        'email' => 'role-editor@example.test',
+        'email_verified_at' => now(),
+        'first_name' => 'Role',
+        'last_name' => 'Editor',
+        'password' => Hash::make('secret-password'),
+    ]);
+    $actor->givePermissionTo($update);
+
+    $this->actingAs($actor)->get(route('core-panel.users.index', ['tab' => 'roles']), ['X-Inertia' => 'true'])
+        ->assertOk()
+        ->assertJsonPath('props.activeTab', 'roles')
+        ->assertJsonPath('props.availableTabs', ['roles'])
+        ->assertJsonPath('props.users', []);
+
+    foreach (['core-panel.roles.index', 'core-panel.roles.matrix'] as $name) {
+        $this->get(route($name), ['X-Inertia' => 'true'])
+            ->assertOk()
+            ->assertJsonPath('props.roles.0.name', 'helpdesk')
+            ->assertJsonPath('props.users', []);
+    }
+
+    $this->put(route('core-panel.roles.update', $role), [
+        'name' => 'helpdesk-lead',
+        'guard_name' => 'web',
+        'permissions' => [],
+    ])->assertRedirect();
+    expect($role->refresh()->name)->toBe('helpdesk-lead');
+
+    $actor->revokePermissionTo($update);
+    $this->get(route('core-panel.roles.index'))->assertForbidden();
+});
+
+it('authorizes user data independently of read access to the standalone role pages', function (): void {
+    app(PermissionRegistrar::class)->registerPermissions(Gate::getFacadeRoot());
+    $readRoles = Permission::findOrCreate('roles.view', 'web');
+    $readUsers = Permission::findOrCreate('users.view', 'web');
+    Permission::findOrCreate('roles.update', 'web');
+    $role = Role::findOrCreate('helpdesk', 'web');
+
+    $actor = FakeUser::query()->create([
+        'email' => 'role-viewer@example.test',
+        'email_verified_at' => now(),
+        'first_name' => 'Role',
+        'last_name' => 'Viewer',
+        'password' => Hash::make('secret-password'),
+    ]);
+    $actor->givePermissionTo($readRoles);
+    $this->actingAs($actor);
+
+    $routes = ['core-panel.roles.index', 'core-panel.roles.matrix'];
+
+    foreach ($routes as $name) {
+        $this->get(route($name), ['X-Inertia' => 'true'])
+            ->assertOk()
+            ->assertJsonPath('props.users', []);
+    }
+
+    $this->put(route('core-panel.roles.update', $role), [
+        'name' => 'forbidden',
+        'guard_name' => 'web',
+        'permissions' => [],
+    ])->assertForbidden();
+
+    $actor->givePermissionTo($readUsers);
+    foreach ($routes as $name) {
+        $this->get(route($name), ['X-Inertia' => 'true'])
+            ->assertOk()
+            ->assertJsonPath('props.users.0.email', 'role-viewer@example.test');
+    }
+
+    Gate::before(static fn ($user, string $ability, array $arguments): ?bool => $ability === 'viewAny' && $arguments === [FakeUser::class] ? false : null);
+    foreach ($routes as $name) {
+        $this->get(route($name), ['X-Inertia' => 'true'])
+            ->assertOk()
+            ->assertJsonPath('props.users', []);
+    }
+});
+
 it('hides super-admin roles from non super-admin user management payloads', function (): void {
+    app(PermissionRegistrar::class)->registerPermissions(Gate::getFacadeRoot());
     $this->withoutMiddleware([CheckPermission::class, EnsureCorePanelEmailIsVerified::class]);
     Gate::before(static fn ($user, string $ability): ?bool => $ability === 'viewAny' ? true : null);
 
@@ -106,6 +193,7 @@ it('hides super-admin roles from non super-admin user management payloads', func
 });
 
 it('falls back to the users tab and strips role payloads when the actor lacks role permissions', function (): void {
+    app(PermissionRegistrar::class)->registerPermissions(Gate::getFacadeRoot());
     $this->withoutMiddleware([CheckPermission::class, EnsureCorePanelEmailIsVerified::class]);
     Gate::before(static fn ($user, string $ability): ?bool => $ability === 'viewAny' ? true : null);
 
@@ -138,6 +226,7 @@ it('falls back to the users tab and strips role payloads when the actor lacks ro
 });
 
 it('does not expose user update capabilities to actors without user update permission', function (): void {
+    app(PermissionRegistrar::class)->registerPermissions(Gate::getFacadeRoot());
     $this->withoutMiddleware([CheckPermission::class, EnsureCorePanelEmailIsVerified::class]);
     Gate::before(static fn ($user, string $ability): ?bool => in_array($ability, ['view', 'viewAny'], true) ? true : null);
 

@@ -6,6 +6,7 @@ use App\Models\User;
 use CorePanel\Domain\ActivityLog\DTOs\ActivityLogData;
 use CorePanel\Domain\File\DTOs\FileData;
 use CorePanel\Domain\SocialAccount\DTOs\SocialAccountData;
+use CorePanel\Domain\UserGroup\Actions\ImportUserGroupsAction;
 use CorePanel\Http\Middleware\ApplyCorePanelRuntimeSettings;
 use CorePanel\Models\Activity;
 use CorePanel\Models\ApiToken;
@@ -28,6 +29,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -81,6 +83,19 @@ dataset('offset instants', [
     'first autumn 02:30' => '2026-10-25T02:30:00+02:00',
     'second autumn 02:30' => '2026-10-25T02:30:00+01:00',
 ]);
+
+it('advances the group ID sequence after an import on PostgreSQL', function (): void {
+    DB::statement('CREATE TEMPORARY TABLE user_groups (
+        id bigserial PRIMARY KEY, name text NOT NULL, color text NOT NULL,
+        created_at timestamptz, updated_at timestamptz, deleted_at timestamptz
+    ) ON COMMIT DROP');
+    $file = UploadedFile::fake()->createWithContent('groups.csv', "id,name,color\n1,First fixture,#123456\n5,Later fixture,#654321\n,Generated fixture,#112233\n");
+
+    expect(app(ImportUserGroupsAction::class)->execute($file))->toBe(['created' => 3, 'updated' => 0])
+        ->and(UserGroup::query()->where('name', 'Generated fixture')->value('id'))->toBe(6);
+    $next = UserGroup::create(['name' => 'Manual fixture', 'color' => '#334455']);
+    expect($next->getKey())->toBe(7);
+});
 
 it('stores activity instants and serializes DTOs independently of the PostgreSQL session timezone', function (string $value, string $sessionTimezone): void {
     DB::select("SELECT set_config('TimeZone', ?, true)", [$sessionTimezone]);

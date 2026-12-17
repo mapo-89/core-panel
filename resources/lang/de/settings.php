@@ -98,6 +98,7 @@ return [
         'google_client_secret' => 'OAuth-Client-Secret für die Google-Anmeldung.',
         'headers_enabled' => 'Schaltet zusätzliche Sicherheits-Header für die Anwendung ein.',
         'hsts' => 'Wird nur in Produktion über HTTPS gesendet.',
+        'keep_existing_secret' => 'Leer lassen, um das hinterlegte Client-Secret beizubehalten.',
         'layout_density' => 'Beeinflusst die visuelle Dichte von Tabellen, Formularen und Listen.',
         'show_app_footer' => 'Steuert, ob der kompakte Footer im Admin-Bereich angezeigt wird.',
         'languages' => 'Legt fest, welche Sprachen in der Anwendung aktiv angeboten werden.',

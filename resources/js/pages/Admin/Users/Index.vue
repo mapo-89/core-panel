@@ -40,12 +40,13 @@ type ManagedRoleRecord = {
 type UserManagementTab = 'users' | 'user_groups' | 'roles'
 
 const props = defineProps<{
+    activeTab?: UserManagementTab
+    availableTabs: UserManagementTab[]
     assignableUsers: AssignableUser[]
     assignableRoles: RoleRecord[]
     canAssignRoles: boolean
     capabilities: UserCapabilities
     defaultRoles: ManagedRoleRecord[]
-    activeTab?: UserManagementTab
     filters: {
         role?: string
         search: string
@@ -101,36 +102,32 @@ const tabSchema = computed<TabsSchema>(() => ({
             key: 'users',
             label: 'navigation.users',
         },
-        can('user-groups.view')
-            ? {
-                  component: 'UserGroupsTab',
-                  componentProps: {
-                      userGroups: props.userGroups,
-                      permissionOptions: props.groupPermissionOptions ?? [],
-                      permissionGroups: props.permissionGroups,
-                  },
-                  icon: 'sitemap',
-                  key: 'user_groups',
-                  label: 'navigation.user_groups',
-              }
-            : null,
-        can('roles.view')
-            ? {
-                  component: 'RolesOverviewPanel',
-                  componentProps: {
-                      defaultRoles: props.defaultRoles,
-                      permissionDefaults: props.permissionDefaults,
-                      permissionGroups: props.permissionGroups,
-                      permissions: props.permissions,
-                      roles: props.roles,
-                      variant: 'tab',
-                  },
-                  icon: 'shield',
-                  key: 'roles',
-                  label: 'navigation.roles',
-              }
-            : null,
-    ].filter((tab): tab is NonNullable<typeof tab> => tab !== null),
+        {
+            component: 'UserGroupsTab',
+            componentProps: {
+                userGroups: props.userGroups,
+                permissionOptions: props.groupPermissionOptions ?? [],
+                permissionGroups: props.permissionGroups,
+            },
+            icon: 'sitemap',
+            key: 'user_groups',
+            label: 'navigation.user_groups',
+        },
+        {
+            component: 'RolesOverviewPanel',
+            componentProps: {
+                defaultRoles: props.defaultRoles,
+                permissionDefaults: props.permissionDefaults,
+                permissionGroups: props.permissionGroups,
+                permissions: props.permissions,
+                roles: props.roles,
+                variant: 'tab',
+            },
+            icon: 'shield',
+            key: 'roles',
+            label: 'navigation.roles',
+        },
+    ].filter((tab) => props.availableTabs.some((key) => key === tab.key)),
 }))
 
 const { can, hasRole } = useCan()
@@ -293,7 +290,11 @@ function resyncManagedRoles(): void {
                         <AppIcon name="upload" />
                         <span>{{ $t('page-user-groups.import_action') }}</span>
                     </Button>
-                    <Button class="gap-2" @click="openCreateUserGroupDialog">
+                    <Button
+                        v-if="can('user-groups.create')"
+                        class="gap-2"
+                        @click="openCreateUserGroupDialog"
+                    >
                         <AppIcon name="plus" />
                         <span>{{ $t('page-user-groups.create') }}</span>
                     </Button>

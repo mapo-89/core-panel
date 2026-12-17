@@ -21,7 +21,7 @@ final readonly class FilePolicy
 
     public function upload(Authenticatable $user): bool
     {
-        return $this->permissions->userHas($user, 'files.upload');
+        return $this->permissions->userHas($user, 'files.create');
     }
 
     public function view(Authenticatable $user, ManagedFile $file): bool

@@ -32,6 +32,11 @@ final readonly class FormPolicy
         return $this->permissions->userHas($user, 'forms.view');
     }
 
+    public function exportSubmissions(Authenticatable $user, Form $form): bool
+    {
+        return $this->permissions->userHas($user, 'forms.export-submissions');
+    }
+
     public function viewAny(Authenticatable $user): bool
     {
         return $this->permissions->userHas($user, 'forms.view');

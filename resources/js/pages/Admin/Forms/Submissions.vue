@@ -13,6 +13,7 @@ import type {
 } from '@core-panel/types/core-panel'
 
 const props = defineProps<{
+    canExport: boolean
     form: FormRecord
     submissions: Array<
         FormSubmissionRecord & {
@@ -103,7 +104,7 @@ function loadPage(page: number, perPage: DataTablePageSize): void {
                 </div>
 
                 <div class="flex gap-2">
-                    <a :href="forms.submissions.export.url(form.id)">
+                    <a v-if="canExport" :href="forms.submissions.export.url(form.id)">
                         <Button
                             :label="trans('forms.export')"
                             severity="secondary"

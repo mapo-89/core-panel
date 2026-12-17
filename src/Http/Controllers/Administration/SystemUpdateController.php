@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CorePanel\Http\Controllers\Administration;
 
+use CorePanel\Contracts\SystemUpdateSettingsAccess;
 use CorePanel\Domain\SystemUpdate\Actions\UpdateAutomaticSystemUpdateSettingsAction;
 use CorePanel\Domain\SystemUpdate\DTOs\AutomaticSystemUpdateSettingsData;
 use CorePanel\Http\Requests\UpdateAutomaticSystemUpdateSettingsRequest;
@@ -28,10 +29,12 @@ final class SystemUpdateController extends Controller
         private readonly SystemUpdateJobStatus $jobStatus,
         private readonly SystemUpdaterClient $updater,
         private readonly PermissionService $permissions,
+        private readonly SystemUpdateSettingsAccess $access,
     ) {}
 
     public function status(Request $request): JsonResponse
     {
+        abort_unless($this->access->allows(), 403);
         abort_unless($this->updater->enabled(), 404);
         abort_unless($request->user() !== null && $this->permissions->userHas($request->user(), 'system-updates.view'), 403);
 
@@ -53,6 +56,7 @@ final class SystemUpdateController extends Controller
 
     public function check(Request $request): JsonResponse|RedirectResponse
     {
+        abort_unless($this->access->allows(), 403);
         abort_unless($this->updater->enabled(), 404);
         abort_unless($request->user() !== null && $this->permissions->userHas($request->user(), 'system-updates.update'), 403);
 
@@ -87,6 +91,7 @@ final class SystemUpdateController extends Controller
 
     public function update(Request $request): JsonResponse|RedirectResponse
     {
+        abort_unless($this->access->allows(), 403);
         abort_unless($this->updater->enabled(), 404);
         abort_unless($request->user() !== null && $this->permissions->userHas($request->user(), 'system-updates.update'), 403);
 
@@ -127,6 +132,7 @@ final class SystemUpdateController extends Controller
         UpdateAutomaticSystemUpdateSettingsRequest $request,
         UpdateAutomaticSystemUpdateSettingsAction $action,
     ): RedirectResponse {
+        abort_unless($this->access->allows(), 403);
         abort_unless($this->updater->enabled(), 404);
 
         $data = AutomaticSystemUpdateSettingsData::fromArray($request->validated());

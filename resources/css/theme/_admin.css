@@ -2304,6 +2304,14 @@
     text-transform: none;
 }
 
+.cp-role-matrix-table-wrap--sticky-header .cp-role-matrix-table thead {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--cp-surface-panel-alt);
+    box-shadow: inset 0 -1px var(--cp-surface-border);
+}
+
 .cp-role-matrix-table tbody th {
     text-align: left;
     width: 14rem;

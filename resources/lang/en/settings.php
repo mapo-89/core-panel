@@ -98,6 +98,7 @@ return [
         'google_client_secret' => 'OAuth client secret used for Google sign-in.',
         'headers_enabled' => 'Enables additional security headers for the application.',
         'hsts' => 'Only sent in production over HTTPS.',
+        'keep_existing_secret' => 'Leave blank to keep the existing client secret.',
         'layout_density' => 'Affects the visual density of tables, forms, and lists.',
         'show_app_footer' => 'Controls whether the compact footer is shown inside the admin area.',
         'languages' => 'Defines which languages are actively offered inside the application.',

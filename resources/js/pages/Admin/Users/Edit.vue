@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3'
+import { computed } from 'vue'
 
 import AppIcon from '@core-panel/components/AppIcon.vue'
 import AppLayout from '@core-panel/layouts/AppLayout.vue'
@@ -13,6 +14,7 @@ import type {
 
 const props = defineProps<{
     canAssignRoles: boolean
+    canViewUser: boolean
     capabilities: UserCapabilities
     roleLabels: Record<string, string>
     roles: RoleRecord[]
@@ -23,6 +25,10 @@ const props = defineProps<{
     }>
     user: UserRecord
 }>()
+
+const backUrl = computed(() =>
+    props.canViewUser ? users.show.url(props.user.id) : users.index.url(),
+)
 
 const form = useForm({
     avatar: null as File | null,
@@ -54,12 +60,12 @@ function submit(): void {
     <AppLayout
         :title="$t('page-users.edit_title')"
         :subtitle="$t('page-users.edit_description')"
-        :back-url="users.show.url(user.id)"
+        :back-url="backUrl"
     >
         <Head :title="$t('page-users.edit_title')" />
 
         <template #page-actions>
-            <Link :href="users.show.url(user.id)">
+            <Link v-if="canViewUser" :href="backUrl">
                 <Button
                     :label="$t('common.ui.details')"
                     severity="secondary"
@@ -82,7 +88,7 @@ function submit(): void {
                 />
 
                 <div class="flex justify-end gap-2">
-                    <Link :href="users.show.url(user.id)">
+                    <Link :href="backUrl">
                         <Button severity="secondary" text>
                             <AppIcon name="x" />
                             <span>{{ $t('common.ui.cancel') }}</span>

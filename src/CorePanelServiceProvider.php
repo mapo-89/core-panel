@@ -158,10 +158,23 @@ final class CorePanelServiceProvider extends PackageServiceProvider
 
         /** @var array<string, mixed> $accessConfig */
         $accessConfig = require __DIR__.'/../config/core-panel-access.php';
-        $this->app['config']->set(
-            'core-panel-access',
-            array_replace_recursive($accessConfig, (array) $this->app['config']->get('core-panel-access', [])),
-        );
+        $hostAccess = (array) $this->app['config']->get('core-panel-access', []);
+        $legacyRoutes = [
+            'core-panel.forms.submissions.export' => 'users.view',
+            'core-panel.user-groups.import' => 'user-groups.create',
+            'core-panel.user-groups.preview' => 'user-groups.create',
+            'core-panel.user-groups.permissions.update' => 'user-groups.update',
+        ];
+        $hostRoutes = (array) ($hostAccess['route_permissions'] ?? []);
+        $publishedRoutes = array_diff_key((array) $accessConfig['route_permissions'], array_flip([
+            'core-panel.files.index',
+            'core-panel.settings.index',
+            'core-panel.users.index',
+        ]));
+        if (array_diff_key($publishedRoutes, $hostRoutes) === []) {
+            $hostAccess['route_permissions'] = array_diff_assoc($hostRoutes, $legacyRoutes);
+        }
+        $this->app['config']->set('core-panel-access', array_replace_recursive($accessConfig, $hostAccess));
         HostActionOverrides::apply($this->app['config'], base_path());
 
         $this->app->bind(LocaleResolver::class, RequestLocaleResolver::class);
@@ -297,8 +310,8 @@ final class CorePanelServiceProvider extends PackageServiceProvider
             $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
         }
 
-        Gate::before(static function (mixed $user, string $ability, array $arguments = []): ?bool {
-            if (! $user instanceof Authenticatable) {
+        Gate::after(static function (mixed $user, string $ability, mixed $result, array $arguments): ?bool {
+            if ($result !== null || ! $user instanceof Authenticatable) {
                 return null;
             }
 
@@ -306,7 +319,13 @@ final class CorePanelServiceProvider extends PackageServiceProvider
                 return null;
             }
 
-            return app(GroupPermissionService::class)->allows($user, $ability, $arguments[0] ?? null) ?: null;
+            if (app(GroupPermissionService::class)->allows($user, $ability, $arguments[0] ?? null)) {
+                return true;
+            }
+
+            $grants = CorePanelPermissions::impliedBy($ability);
+
+            return $grants !== [] && Gate::forUser($user)->any($grants, $arguments) ? true : null;
         });
 
         Gate::policy(ManagedFile::class, FilePolicy::class);

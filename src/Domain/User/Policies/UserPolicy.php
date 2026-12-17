@@ -21,6 +21,11 @@ final readonly class UserPolicy
         return $this->permissions->userHas($user, 'users.view');
     }
 
+    public function viewManagement(Authenticatable $user): bool
+    {
+        return $this->permissions->userHas($user, 'users.update');
+    }
+
     public function view(Authenticatable $user, Model $target): bool
     {
         return $this->permissions->userHas($user, 'users.view');
