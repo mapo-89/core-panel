@@ -6,5 +6,5 @@ namespace CorePanel\Support\Version;
 
 final class CorePanelVersion
 {
-    public const RELEASE = '1.8.1';
+    public const RELEASE = '1.8.2';
 }
