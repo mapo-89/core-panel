@@ -10,6 +10,7 @@ use CorePanel\Support\Mail\RuntimeMailSettings;
 use CorePanel\Support\Settings\SettingsRepository;
 use Illuminate\Http\Request;
 use Laravel\Fortify\Features;
+use SocialiteProviders\Microsoft\MicrosoftUser as LegacyMicrosoftUser;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class ApplyCorePanelRuntimeSettings
@@ -165,6 +166,10 @@ final readonly class ApplyCorePanelRuntimeSettings
         config()->set('services.microsoft.client_secret', is_string($microsoftClientSecret) ? $microsoftClientSecret : config('services.microsoft.client_secret'));
         config()->set('services.microsoft.redirect', $microsoftRedirect);
         config()->set('services.microsoft.tenant', is_string($microsoftTenant) && $microsoftTenant !== '' ? $microsoftTenant : config('services.microsoft.tenant', 'common'));
+        if (! config()->has('services.microsoft.include_avatar') && ! class_exists(LegacyMicrosoftUser::class)) {
+            // Microsoft v5 only populates getAvatar() when profile photo fetching is enabled.
+            config()->set('services.microsoft.include_avatar', true);
+        }
         config()->set('services.oidc.client_id', is_string($oidcClientId) ? $oidcClientId : config('services.oidc.client_id'));
         config()->set('services.oidc.client_secret', is_string($oidcClientSecret) ? $oidcClientSecret : config('services.oidc.client_secret'));
         config()->set('services.oidc.issuer', is_string($oidcIssuer) ? rtrim($oidcIssuer, '/') : config('services.oidc.issuer'));
